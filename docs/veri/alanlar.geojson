@@ -87,6 +87,45 @@
      ]
     ]
    }
+  },
+  {
+   "type": "Feature",
+   "id": "tmxllkfot",
+   "properties": {
+    "ad": "70lik",
+    "urun": "arpa",
+    "ekim": "2026-12-09",
+    "sulama": "damla",
+    "toprak": "tinli",
+    "hasat": null
+   },
+   "geometry": {
+    "type": "Polygon",
+    "coordinates": [
+     [
+      [
+       27.85271,
+       37.78615
+      ],
+      [
+       27.854974,
+       37.786314
+      ],
+      [
+       27.855513,
+       37.783257
+      ],
+      [
+       27.85297,
+       37.783121
+      ],
+      [
+       27.85271,
+       37.78615
+      ]
+     ]
+    ]
+   }
   }
  ]
 }
