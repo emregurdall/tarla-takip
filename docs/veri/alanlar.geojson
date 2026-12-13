@@ -1,1 +1,43 @@
-{"type":"FeatureCollection","features":[]}
+{
+ "type": "FeatureCollection",
+ "features": [
+  {
+   "type": "Feature",
+   "id": "deneme",
+   "properties": {
+    "ad": "DENEME (silinecek)",
+    "urun": "bugday",
+    "ekim": "2026-11-10",
+    "sulama": "salma",
+    "toprak": "tinli"
+   },
+   "geometry": {
+    "type": "Polygon",
+    "coordinates": [
+     [
+      [
+       27.64,
+       37.88
+      ],
+      [
+       27.6417,
+       37.88
+      ],
+      [
+       27.6417,
+       37.881350000000005
+      ],
+      [
+       27.64,
+       37.881350000000005
+      ],
+      [
+       27.64,
+       37.88
+      ]
+     ]
+    ]
+   }
+  }
+ ]
+}
