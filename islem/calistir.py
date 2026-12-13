@@ -229,7 +229,7 @@ def main():
         for d in alanlar:
             if d["id"] == a["id"] or d["p"].get("urun") != p.get("urun") or not p.get("ekim") or not d["p"].get("ekim"):
                 continue
-            if abs((dt.date.fromisoformat(d["p"]["ekim"]) - dt.date.fromisoformat(p["ekim"])).days) > 20:
+            if abs((dt.date.fromisoformat(d["p"]["ekim"]) - dt.date.fromisoformat(p["ekim"])).days) > 7:
                 continue
             dt_temiz = [o for o in gozlem.get(d["id"], []) if o.get("ndvi") is not None]
             if dt_temiz and temiz and abs((dt.date.fromisoformat(dt_temiz[-1]["t"]) - dt.date.fromisoformat(temiz[-1]["t"])).days) <= 6:
@@ -259,8 +259,8 @@ def main():
         if u["seviye"] == "yakin" and gonderilen.get(f"{a['id']}|su:acil"):
             continue
         gidecek.setdefault(a["id"], (a, []))[1].append(u)
-        gonderilen[k] = bugun.isoformat()
-    for k in [k for k, v in gonderilen.items() if (bugun - dt.date.fromisoformat(v)).days > 120]:
+    for k in [k for k, v in gonderilen.items()
+              if (bugun - dt.date.fromisoformat(v)).days > 120 or k.split("|")[0] not in canli]:
         gonderilen.pop(k)
     adres = site_adresi()
     if token and chat_id:
@@ -279,6 +279,9 @@ def main():
                     if adres:
                         satirlar.append(f'<a href="{adres}#{aid}">Haritada aç</a>')
                 telegram.gonder(token, chat_id, "\n".join(satirlar))
+                for aid, (a, us) in gidecek.items():  # yalnızca gerçekten gidince işaretle
+                    for u in us:
+                        gonderilen[f"{aid}|{u['anahtar']}"] = bugun.isoformat()
             if durum_istendi:
                 satirlar = [f"<b>Tüm tarlalar</b> · {bugun.strftime('%d.%m.%Y')}"]
                 sira = {"acil": 0, "yakin": 1, "izle": 2, "iyi": 3, "eksik": 4, "sezon_disi": 5}

@@ -93,7 +93,7 @@ def uret(ozellik, su, gozlemler, kardesler, bugun):
                 uyari.append({"anahtar": f"zayif:{son['t']}", "seviye": "uydu",
                               "metin": f"Tarlanın %{round(zo * 100)} kadarı zayıf ({yer or 'yer belirsiz'}). Haritadan bak."})
 
-        if kardesler and sezonda:
+        if kardesler and sezonda and evre != "baslangic":
             ort = sorted(kardesler)[len(kardesler) // 2]
             if son["ndvi"] < ort - 0.1:
                 yorum.append(f"Aynı ürünlü diğer tarlalarının ortası NDVI {ort:.2f}; bu tarla onlardan geride.")
