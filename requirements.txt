@@ -1,0 +1,5 @@
+rasterio==1.5.2
+shapely==2.2.0
+numpy==2.5.3
+pillow==13.0.0
+requests==2.34.2

@@ -1,0 +1,46 @@
+name: Tarla güncelle
+
+on:
+  schedule:
+    # Türkiye saatiyle 07:17, 13:17, 19:17
+    - cron: "17 4,10,16 * * *"
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths: ["docs/veri/**"]
+
+permissions:
+  contents: write
+
+concurrency:
+  group: tarla-guncelle
+  cancel-in-progress: false
+
+jobs:
+  guncelle:
+    runs-on: ubuntu-latest
+    timeout-minutes: 55
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.13"
+          cache: pip
+      - run: pip install -r requirements.txt
+      - name: Uydu, hava ve su hesabı
+        run: python -m islem.calistir
+        env:
+          TELEGRAM_TOKEN: ${{ secrets.TELEGRAM_TOKEN }}
+          TELEGRAM_CHAT_ID: ${{ secrets.TELEGRAM_CHAT_ID }}
+      - name: Sonuçları kaydet
+        run: |
+          git config user.name "tarla-takip-bot"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add docs/sonuc
+          if git diff --cached --quiet; then echo "Değişiklik yok"; exit 0; fi
+          git commit -q -m "Sonuçlar $(date -u +'%Y-%m-%d %H:%M') UTC"
+          for i in 1 2 3; do
+            git pull -q --rebase origin "${GITHUB_REF_NAME}" && git push -q && exit 0
+            sleep 10
+          done
+          exit 1

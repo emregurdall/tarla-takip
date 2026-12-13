@@ -1,0 +1,148 @@
+"""Sahte Sentinel-2 karoları ve sahte hava ile uçtan uca deneme.
+
+  python test/sahte_test.py <çıktı klasörü>
+"""
+import datetime as dt
+import functools
+import http.server
+import json
+import math
+import os
+import shutil
+import sys
+import threading
+
+import numpy as np
+import rasterio
+from rasterio.transform import Affine
+from rasterio.warp import transform
+
+sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
+os.environ["NO_PROXY"] = os.environ["no_proxy"] = "localhost,127.0.0.1"
+from islem import calistir, hava, uydu  # noqa: E402
+
+CIKTI = os.path.abspath(sys.argv[1] if len(sys.argv) > 1 else "/tmp/tarla_test")
+shutil.rmtree(CIKTI, ignore_errors=True)
+os.makedirs(CIKTI + "/karo")
+BUGUN = dt.date.today()
+LON0, LAT0 = 27.75, 37.85
+xs, ys = transform("EPSG:4326", "EPSG:32635", [LON0], [LAT0])
+X0 = math.floor(xs[0] / 60) * 60 - 1200
+Y0 = math.floor(ys[0] / 60) * 60 + 1200  # sol üst
+
+
+def utm2ll(x, y):
+    lo, la = transform("EPSG:32635", "EPSG:4326", [x], [y])
+    return [round(lo[0], 6), round(la[0], 6)]
+
+
+def dikdortgen(x0, y0, w, h):
+    return {"type": "Polygon", "coordinates": [[utm2ll(x0, y0), utm2ll(x0 + w, y0), utm2ll(x0 + w, y0 - h),
+                                                utm2ll(x0, y0 - h), utm2ll(x0, y0)]]}
+
+
+# İki tarla: A (mısır, damla, doğusunda zayıf şerit), B (mısır, salma)
+A = dikdortgen(X0 + 300, Y0 - 300, 700, 500)
+B = dikdortgen(X0 + 1100, Y0 - 1000, 600, 600)
+ekim = (BUGUN - dt.timedelta(days=75)).isoformat()
+fc = {"type": "FeatureCollection", "features": [
+    {"type": "Feature", "id": "tA", "geometry": A,
+     "properties": {"ad": "Kuyu yanı", "urun": "misir", "ekim": ekim, "sulama": "damla", "toprak": "tinli"}},
+    {"type": "Feature", "id": "tB", "geometry": B,
+     "properties": {"ad": "Tarla 2", "urun": "misir", "ekim": ekim, "sulama": "salma", "toprak": "killi_tinli"}},
+]}
+docs = os.path.join(CIKTI, "docs")
+os.makedirs(docs + "/veri")
+with open(docs + "/veri/alanlar.geojson", "w") as f:
+    json.dump(fc, f, ensure_ascii=False)
+with open(docs + "/veri/sulamalar.json", "w") as f:
+    json.dump([{"alan": "tB", "t": (BUGUN - dt.timedelta(days=12)).isoformat(), "mm": 80}], f)
+
+# ---- sahte karolar ----
+N10 = 240  # 2.4 km
+yy, xx = np.mgrid[0:N10, 0:N10]
+
+
+def karo_yaz(ad, arr, res):
+    yol = f"{CIKTI}/karo/{ad}.tif"
+    prof = dict(driver="GTiff", width=arr.shape[1], height=arr.shape[0], count=1, dtype=arr.dtype,
+                crs="EPSG:32635", transform=Affine(res, 0, X0, 0, -res, Y0), nodata=0,
+                tiled=True, blockxsize=256, blockysize=256, compress="deflate")
+    with rasterio.open(yol, "w", **prof) as d:
+        d.write(arr, 1)
+    return ad
+
+
+itemler = []
+for k, gun in enumerate(range(70, -1, -5)):
+    t = BUGUN - dt.timedelta(days=gun)
+    hedef = min(0.85, 0.15 + 0.012 * (70 - gun))  # büyüyen mısır
+    if gun < 12:
+        hedef -= 0.10  # son günlerde düşüş (stres)
+    red = np.full((N10, N10), 0.08)
+    nir = red * (1 + hedef) / (1 - hedef)
+    nir[:, 80:100] *= 0.6  # A tarlasının doğusunda zayıf şerit
+    swir = nir * (1 - (0.25 if gun > 12 else 0.05)) / (1 + (0.25 if gun > 12 else 0.05))
+    scl = np.full((N10 // 2, N10 // 2), 4, np.uint8)
+    if k % 4 == 1:
+        scl[:, :] = 9  # tamamen bulutlu gün
+    if k % 4 == 2:
+        scl[:30, :] = 8  # kısmen bulutlu
+    dn = lambda r: np.clip((r + 0.1) / 0.0001, 1, 65535).astype(np.uint16)  # noqa: E731
+    p = f"{t:%Y%m%d}"
+    karo_yaz(p + "_B04", dn(red), 10)
+    karo_yaz(p + "_B08", dn(nir), 10)
+    karo_yaz(p + "_B11", dn(swir[::2, ::2]), 20)
+    karo_yaz(p + "_SCL", scl, 20)
+    band = {"scale": 0.0001, "offset": -0.1, "nodata": 0}
+    itemler.append({
+        "id": f"S2X_T35SNB_{p}_L2A", "bbox": [LON0 - 0.1, LAT0 - 0.1, LON0 + 0.1, LAT0 + 0.1],
+        "properties": {"datetime": f"{t}T09:10:00Z", "proj:epsg": 32635, "eo:cloud_cover": 20},
+        "assets": {k2: {"href": f"http://localhost:8765/{p}_{b}.tif", "raster:bands": [band]}
+                   for k2, b in (("red", "B04"), ("nir", "B08"), ("swir16", "B11"), ("scl", "SCL"))},
+    })
+
+srv = http.server.ThreadingHTTPServer(("localhost", 8765), functools.partial(
+    http.server.SimpleHTTPRequestHandler, directory=CIKTI + "/karo"))
+srv.RequestHandlerClass.log_message = lambda *a: None
+threading.Thread(target=srv.serve_forever, daemon=True).start()
+
+
+# Range isteği desteği için basit sunucu yerine GDAL tüm dosyayı da okuyabilir; küçük dosyalar.
+def sahte_ara(bbox, bas, bit, max_bulut=85):
+    return [i for i in itemler if bas <= i["properties"]["datetime"][:10] <= bit]
+
+
+def sahte_cek(url, params):
+    rng = np.random.default_rng(1)
+    if "past_days" in params:
+        bas = BUGUN - dt.timedelta(days=params["past_days"])
+        bit = BUGUN + dt.timedelta(days=params["forecast_days"] - 1)
+    else:
+        bas, bit = dt.date.fromisoformat(params["start_date"]), dt.date.fromisoformat(params["end_date"])
+    out, g = {}, bas
+    while g <= bit:
+        out[g.isoformat()] = {"et0": round(5.5 + rng.normal(0, 0.5), 2),
+                              "p": float(12 if g == BUGUN - dt.timedelta(days=40) else 0)}
+        g += dt.timedelta(days=1)
+    return out
+
+
+uydu.ara = sahte_ara
+hava._cek = sahte_cek
+calistir.DOCS = docs
+calistir.VERI = docs + "/veri"
+calistir.SONUC = docs + "/sonuc"
+calistir.RESIM = docs + "/sonuc/img"
+os.environ.pop("TELEGRAM_TOKEN", None)
+calistir.main()
+v = json.load(open(docs + "/sonuc/veri.json"))
+for a in v["alanlar"]:
+    print("\n==", a["ad"], a["durum"], "gün kaldı:", a["su"].get("gun_kaldi"), "eksik mm:", a["su"].get("eksik_mm"))
+    print("  gözlem:", len(a["gozlem"]), "temiz:", sum(1 for o in a["gozlem"] if o.get("ndvi") is not None))
+    print("  son:", [o for o in a["gozlem"] if o.get("ndvi") is not None][-1])
+    for y in a["yorum"]:
+        print("  -", y)
+    for u in a["uyarilar"]:
+        print("  !", u)
+srv.shutdown()

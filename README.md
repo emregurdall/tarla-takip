@@ -1,1 +1,67 @@
-# tarla-takip
+# Tarla takip
+
+Sentinel-2 uydu görüntüleriyle tarlaların NDVI (yeşillik) ve NDMI (yaprak nemi) haritalarını çıkarır, hava durumuyla kök bölgesindeki suyu günlük hesaplar ve sulama zamanı yaklaşınca Telegram'dan haber verir.
+
+- **Harita sayfası:** `https://emregurdall.github.io/tarla-takip/`
+- **Otomatik çalışma:** Her gün 07:17, 13:17 ve 19:17'de (Türkiye saati). Tarla ya da sulama kaydettiğinde de hemen çalışır.
+- **Tamamen ücretsiz:** GitHub (çalıştırma ve sayfa), Element84 Earth Search (Sentinel-2), Open-Meteo (hava), Telegram.
+
+## Nasıl karar veriyor?
+
+1. **Su bilançosu (erken uyarı).** Ekim günü toprak dolu kabul edilir. Her gün bitkinin tükettiği su (hava durumundan referans buharlaşma × bitki katsayısı) eklenir, yağış ve senin girdiğin sulamalar düşülür. Eksik, bitkinin zorlanmadan alabileceği suyu (FAO-56 "RAW") geçince **sulama zamanı** olur. Önümüzdeki 7 günün hava tahminiyle **kaç gün kaldığı** önceden hesaplanır.
+2. **Uydu.** Her bulutsuz geçişte tarlanın NDVI ve NDMI haritası çıkar. Bitki katsayısı mümkünse uydudaki gerçek yeşillikten alınır, yani hesap senin tarlana göre ayarlanır. Şunlar ayrıca uyarı verir:
+   - NDVI'nın kısa sürede düşmesi
+   - Yeşillik yerindeyken NDMI'nın düşmesi (su stresinin erken işareti)
+   - Tarlanın bir kısmının geri kalanından belirgin şekilde zayıf olması (damlada tıkanan hat, salmada suyun ulaşmadığı uç)
+
+## Kullanım
+
+- **Tarla eklemek:** Sayfada *+ Tarla ekle*, köşelere sırayla dokun, *Bitir*. Ad, ürün, ekim tarihi, sulama tipi ve toprak türünü gir.
+- **Her ekimde** ürünü ve ekim tarihini güncelle. Hasat edince hasat tarihini gir.
+- **Sulama kaydı:** Su hesabının doğru olması için önemli. İki yol var:
+  - Sayfada tarlaya girip *+ Sulama kaydet*
+  - Telegram botuna mesaj: `sula Kuyu yanı 70 dün` (mm ve tarih isteğe bağlı; yazmazsan salmada 70, damlada 30 mm ve bugün sayılır). Bot bir sonraki çalışmada (en geç birkaç saat) onaylar.
+- **Telegram'dan durum:** `/durum` yaz; bir sonraki çalışmada tüm tarlaların listesi gelir.
+
+## Bilmen gerekenler
+
+- **Bulut:** Sentinel-2 bölgenin üzerinden birkaç günde bir geçer. Kışın 2–3 hafta temiz görüntü gelmeyebilir; bu sürede su hesabı hava verisiyle devam eder.
+- **Çözünürlük:** Bir piksel 10 m × 10 m. Tarla kenarındaki bir piksel genişliğindeki şerit (yol, hendek) hesaba katılmaz.
+- **Hesap bir tahmindir:** Toprak türü, kök derinliği ve bitki katsayıları FAO-56 tablolarından yaklaşık değerlerdir (`islem/ayarlar.py`). İlk sezon uyarıları kendi gözlemlerinle karşılaştır; gerekirse ayarları birlikte düzeltiriz.
+- **Depo herkese açık:** GitHub'ın ücretsiz sayfa hizmeti için depo "public" olmalı. Yani tarla sınırların ve sonuçlar bağlantıyı bilen herkes tarafından görülebilir. Tarla adlarına kişisel bilgi yazma.
+- **Open-Meteo** ücretsiz sürümü ticari olmayan kullanım içindir ve günlük 10.000 istek sınırı vardır. Bu program günde birkaç düzine istek yapar.
+
+## Kurulum (bir kez)
+
+### 1. GitHub hesabı ve depo
+1. <https://github.com/signup> adresinden ücretsiz hesap aç.
+2. Sağ üstteki **+** → **New repository**. Ad: `tarla-takip`, **Public** seç, **Create repository**.
+3. Dosyaları depoya yükle (Claude yükleyebilir ya da *uploading an existing file* bağlantısıyla sürükleyip bırak; `.github` klasörünün de gittiğinden emin ol).
+
+### 2. Harita sayfasını aç
+Depoda **Settings → Pages**. *Source*: **Deploy from a branch**, *Branch*: **main**, klasör: **/docs** → **Save**. 1–2 dakika sonra sayfa `https://emregurdall.github.io/tarla-takip/` adresinde açılır.
+
+### 3. Telegram botu
+1. Telegram'da **@BotFather**'ı aç, `/newbot` yaz. İsim ver (ör. *Tarla Takip*), sonra `_bot` ile biten bir kullanıcı adı ver.
+2. BotFather'ın verdiği **token**'ı kopyala (`123456:ABC...` gibi).
+3. GitHub'da depo → **Settings → Secrets and variables → Actions → New repository secret**. Name: `TELEGRAM_TOKEN`, Secret: token → **Add secret**.
+4. Telegram'da kendi botunu aç ve **/start** yaz. Bot seni bir sonraki çalışmada tanır ve "bağlandı" mesajı atar. (İlk /start yazan kişi botun sahibi olur; başkalarının mesajları yok sayılır.)
+
+### 4. Sayfadan kaydetmek için anahtar
+Sayfadaki **Ayarlar** penceresindeki adımları izle: GitHub'da *fine-grained* anahtar oluştur (yalnızca bu depo; *Contents* ve *Actions* izinleri *Read and write*), sayfaya yapıştır. Her cihazda bir kez gerekir; sadece bakmak için gerekmez.
+
+### 5. İlk çalıştırma
+Tarlaları çizip kaydettiğinde hesaplama kendiliğinden başlar. Son 5 ayın görüntüleri işlendiği için ilk çalışma 5–15 dakika sürebilir. İlerlemeyi depoda **Actions** sekmesinden izleyebilirsin.
+
+## Dosyalar
+
+| Yol | Ne |
+|---|---|
+| `docs/index.html` | Harita sayfası |
+| `docs/veri/alanlar.geojson` | Tarla sınırları ve bilgileri (sayfa yazar) |
+| `docs/veri/sulamalar.json` | Sayfadan girilen sulamalar |
+| `docs/sonuc/` | Program çıktıları: `veri.json`, NDVI/NDMI resimleri, Telegram sulamaları, durum |
+| `islem/` | Python programı (uydu, hava, su bilançosu, yorum, Telegram) |
+| `islem/ayarlar.py` | Ürün, toprak ve uyarı eşikleri |
+| `.github/workflows/guncelle.yml` | Zamanlanmış çalışma |
+| `test/sahte_test.py` | Sahte verilerle deneme |

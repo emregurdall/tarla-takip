@@ -1,0 +1,88 @@
+"""Telegram botu: uyarı gönderir, 'sula ...' ve '/durum' mesajlarını okur."""
+import datetime as dt
+import logging
+import re
+
+import requests
+
+log = logging.getLogger("telegram")
+API = "https://api.telegram.org/bot{}/{}"
+
+
+def _cagir(token, yontem, **params):
+    r = requests.post(API.format(token, yontem), json=params, timeout=30)
+    d = r.json()
+    if not d.get("ok"):
+        raise RuntimeError(f"Telegram {yontem}: {d.get('description')}")
+    return d["result"]
+
+
+def gonder(token, chat_id, metin):
+    for parca in [metin[i:i + 3900] for i in range(0, len(metin), 3900)]:
+        _cagir(token, "sendMessage", chat_id=chat_id, text=parca, parse_mode="HTML",
+               disable_web_page_preview=True)
+
+
+def guncellemeler(token, offset):
+    return _cagir(token, "getUpdates", offset=offset, timeout=0, allowed_updates=["message"])
+
+
+TR = str.maketrans("çğıöşüâîûÇĞİÖŞÜI", "cgiosuaiucgiosui")
+
+
+def norm(s):
+    return re.sub(r"\s+", " ", (s or "").translate(TR).lower()).strip()
+
+
+def _tarih_coz(tok, bugun):
+    if tok in ("bugun",):
+        return bugun
+    if tok in ("dun",):
+        return bugun - dt.timedelta(days=1)
+    if tok in ("evvelsi", "onceki"):
+        return bugun - dt.timedelta(days=2)
+    m = re.fullmatch(r"(\d{1,2})[./-](\d{1,2})(?:[./-](\d{2,4}))?", tok)
+    if m:
+        g, a, y = int(m[1]), int(m[2]), m[3]
+        y = int(y) + (2000 if y and len(y) == 2 else 0) if y else bugun.year
+        try:
+            t = dt.date(y, a, g)
+        except ValueError:
+            return None
+        if not m[3] and t > bugun:
+            t = dt.date(y - 1, a, g)
+        return t
+    return None
+
+
+def sula_coz(metin, alanlar, bugun):
+    """'sula tarla 3 60 dün' → (alan_id, mm, tarih) ya da hata metni.
+
+    alanlar: [(id, ad)]
+    """
+    s = norm(metin)
+    m = re.match(r"^/?(sula|suladim|sulandi|sulama)\b\s*(.*)$", s)
+    if not m:
+        return None
+    kalan = m[2]
+    adaylar = sorted(((i, norm(a)) for i, a in alanlar), key=lambda x: -len(x[1]))
+    secilen = None
+    for i, a in adaylar:
+        if a and (kalan == a or kalan.startswith(a + " ")):
+            secilen, kalan = i, kalan[len(a):].strip()
+            break
+    if not secilen:
+        bulunan = [i for i, a in adaylar if a and a in kalan]
+        if len(bulunan) == 1:
+            secilen = bulunan[0]
+            kalan = kalan.replace(dict(adaylar)[secilen], " ").strip()
+    if not secilen:
+        return "Hangi tarla? Tarla adını yaz. Örnek: sula " + (alanlar[0][1] if alanlar else "Tarla 1") + " 60 dün"
+    mm, tarih = None, bugun
+    for tok in kalan.replace("mm", " mm").split():
+        t = _tarih_coz(tok, bugun)
+        if t:
+            tarih = t
+        elif re.fullmatch(r"\d+([.,]\d+)?", tok):
+            mm = float(tok.replace(",", "."))
+    return secilen, mm, tarih
