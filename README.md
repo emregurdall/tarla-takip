@@ -3,7 +3,7 @@
 Sentinel-2 uydu görüntüleriyle tarlaların NDVI (yeşillik) ve NDMI (yaprak nemi) haritalarını çıkarır, hava durumuyla kök bölgesindeki suyu günlük hesaplar ve sulama zamanı yaklaşınca Telegram'dan haber verir.
 
 - **Harita sayfası:** `https://emregurdall.github.io/tarla-takip/`
-- **Otomatik çalışma:** Her gün 07:17, 13:17 ve 19:17'de (Türkiye saati). Tarla ya da sulama kaydettiğinde de hemen çalışır.
+- **Otomatik çalışma:** Her gün 10:00'dan 18:00'e kadar her saat başı (Türkiye saati). Tarla ya da sulama kaydettiğinde de hemen çalışır.
 - **Tamamen ücretsiz:** GitHub (çalıştırma ve sayfa), Element84 Earth Search (Sentinel-2), Open-Meteo (hava), Telegram.
 
 ## Nasıl karar veriyor?

@@ -2,8 +2,8 @@ name: Tarla güncelle
 
 on:
   schedule:
-    # Türkiye saatiyle 07:17, 13:17, 19:17
-    - cron: "17 4,10,16 * * *"
+    # Türkiye saatiyle 10:00'dan 18:00'e kadar her saat başı (UTC 07–15)
+    - cron: "0 7-15 * * *"
   workflow_dispatch:
   push:
     branches: [main]
