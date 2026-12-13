@@ -401,6 +401,45 @@
      ]
     ]
    }
+  },
+  {
+   "type": "Feature",
+   "id": "tmxlrz3jo",
+   "properties": {
+    "ad": "Hakan Yağcılar 166/2",
+    "urun": "bugday",
+    "ekim": "2026-11-20",
+    "sulama": "salma",
+    "toprak": "tinli",
+    "hasat": null
+   },
+   "geometry": {
+    "type": "Polygon",
+    "coordinates": [
+     [
+      [
+       28.038933,
+       37.579177
+      ],
+      [
+       28.039108,
+       37.578726
+      ],
+      [
+       28.041489,
+       37.579215
+      ],
+      [
+       28.041328,
+       37.579659
+      ],
+      [
+       28.038933,
+       37.579177
+      ]
+     ]
+    ]
+   }
   }
  ]
 }
