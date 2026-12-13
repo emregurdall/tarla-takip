@@ -28,7 +28,7 @@ SONUC = os.path.join(DOCS, "sonuc")
 RESIM = os.path.join(SONUC, "img")
 TZ = ZoneInfo("Europe/Istanbul")
 SURE_SINIRI = 40 * 60  # uydu işleme için en fazla 40 dakika; kalan bir sonraki çalışmaya
-SURUM = 2  # hesaplama yöntemi değişince artır: tüm geçmiş yeniden işlenir
+SURUM = 3  # hesaplama yöntemi değişince artır: tüm geçmiş yeniden işlenir
 
 
 def _dizi_klasoru():
@@ -348,7 +348,7 @@ def main():
         temiz = [o for o in c["gozlem"] if o.get("sinir")]
         for o in temiz[:-SAKLANAN_RESIM]:
             o.pop("sinir", None)
-            for tur in ("ndvi", "ndmi", "fark"):
+            for tur in ("ndvi", "ndmi", "ndre", "fark"):
                 try:
                     os.remove(os.path.join(RESIM, c["id"], f"{o['t']}_{tur}.png"))
                 except FileNotFoundError:

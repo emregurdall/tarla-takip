@@ -83,8 +83,8 @@ main{display:grid;grid-template-columns:minmax(0,1fr) 440px;height:calc(100dvh -
 .saglik{--d:#8e44ad;margin-top:10px}.saglik ul{margin:6px 0 0;padding-left:20px}
 .cip.saglik-cip{--d:#8e44ad;margin-top:4px}
 .yorum li{margin:4px 0}
-.seg{display:inline-flex;border:1px solid var(--cizgi);border-radius:10px;overflow:hidden}
-.seg button{border:0;border-radius:0;background:transparent}
+.seg{display:inline-flex;max-width:100%;overflow-x:auto;border:1px solid var(--cizgi);border-radius:10px}
+.seg button{border:0;border-radius:0;background:transparent;flex:none;padding:0 12px}
 .seg button[aria-pressed=true]{background:var(--koyu);color:#fff}
 .tarihler{display:flex;gap:6px;overflow-x:auto;padding:8px 0 4px;scroll-snap-type:x proximity}
 .tarihler button{flex:none;min-height:38px;padding:0 10px;font-size:14px}
@@ -138,7 +138,9 @@ const AY = ['Oca','Şub','Mar','Nis','May','Haz','Tem','Ağu','Eyl','Eki','Kas',
 const RENK = {acil:'#d7301f', yakin:'#ee7d1a', izle:'#d4ae12', iyi:'#2f9e57', pasif:'#c9d1cb'};
 const NDVI_R = [[-0.1,'#a50026'],[0.15,'#f46d43'],[0.3,'#fee08b'],[0.45,'#d9ef8b'],[0.6,'#66bd63'],[0.75,'#1a9850'],[0.9,'#006837']];
 const FARK_R = [[-0.3,'#b2182b'],[-0.15,'#ef8a62'],[-0.05,'#fddbc7'],[0,'#f7f7f7'],[0.05,'#d9f0d3'],[0.15,'#7fbf7b'],[0.3,'#1b7837']];
-const KATMAN_VAR = (o, k) => k==='fark' ? !!o.fark : !!o.sinir;
+const NDRE_R = [[-0.05,'#a6611a'],[0.1,'#e9d16f'],[0.2,'#c2df6f'],[0.3,'#78c35a'],[0.45,'#2e9a46'],[0.6,'#0b5d2c']];
+const KATMAN_VAR = (o, k) => k==='fark' ? !!o.fark : k==='ndre' ? !!o.sinir && o.ndre!=null : !!o.sinir;
+const KATMAN_DEGER = (o, k) => (k==='ndmi' ? o.ndmi : k==='ndre' ? o.ndre : o.ndvi);
 const NDMI_R = [[-0.3,'#8c2d04'],[-0.1,'#f16913'],[0.05,'#fdd0a2'],[0.2,'#9ecae1'],[0.35,'#4292c6'],[0.5,'#08519c']];
 
 const ls = {get(k){try{return localStorage.getItem(k)}catch{return null}}, set(k,v){try{v==null||v===''?localStorage.removeItem(k):localStorage.setItem(k,v)}catch{}}};
@@ -302,7 +304,7 @@ function liste(){
   const top = ts.reduce((a,t)=>a+t.ha,0);
   $('#panel').innerHTML = `
     <h2>${ts.length} tarla · ${top.toFixed(0)} ha</h2>
-    <p class="alt">Uydu katmanı: ${katmanSecici()}</p>
+    <p class="alt" style="margin-bottom:6px">Uydu katmanı</p>${katmanSecici()}
     ${katmanLejant()}
     <div class="ozet">${Object.keys(DURUM).filter(d=>say[d]).map(d=>`<span class="cip durum-${DURUM[d][1]}">${say[d]} ${DURUM[d][0].toLowerCase()}</span>`).join('')}${ts.filter(t=>t.s?.saglik?.length).length?`<span class="cip saglik-cip">${ts.filter(t=>t.s?.saglik?.length).length} sağlık uyarısı</span>`:''}</div>
     <ul class="liste">${ts.map(t=>`<li><button class="satir durum-${DURUM[t.durum][1]}" data-sec="${esc(t.id)}">
@@ -310,16 +312,17 @@ function liste(){
       <span class="sag"><span class="cip durum-${DURUM[t.durum][1]}">${DURUM[t.durum][0]}</span>${t.s?.saglik?.length?'<br><span class="cip saglik-cip">Sağlık uyarısı</span>':''}<small>${esc(sagBilgi(t))}</small></span></button></li>`).join('')}</ul>`;
 }
 function katmanSecici(){
-  return `<span class="seg" role="group" aria-label="Uydu katmanı">${[['ndvi','NDVI'],['ndmi','Nem'],['fark','Değişim'],['yok','Kapalı']].map(([k,a])=>`<button type="button" data-katman="${k}" aria-pressed="${S.katman===k}">${a}</button>`).join('')}</span>`;
+  return `<span class="seg" role="group" aria-label="Uydu katmanı">${[['ndvi','NDVI'],['ndre','Klorofil'],['ndmi','Nem'],['fark','Değişim'],['yok','Kapalı']].map(([k,a])=>`<button type="button" data-katman="${k}" aria-pressed="${S.katman===k}">${a}</button>`).join('')}</span>`;
 }
 function katmanLejant(){
   if(S.katman==='yok') return '';
-  const r = {ndvi:NDVI_R, ndmi:NDMI_R, fark:FARK_R}[S.katman], a=r[0][0], b=r.at(-1)[0];
+  const r = {ndvi:NDVI_R, ndmi:NDMI_R, ndre:NDRE_R, fark:FARK_R}[S.katman], a=r[0][0], b=r.at(-1)[0];
   const g = r.map(([v,c])=>`${c} ${((v-a)/(b-a)*100).toFixed(0)}%`).join(',');
-  const [sol, sag] = {ndvi:['Zayıf / çıplak','Yoğun yeşil'], ndmi:['Kuru','Nemli'], fark:['Geriledi','Gelişti']}[S.katman];
+  const [sol, sag] = {ndvi:['Zayıf / çıplak','Yoğun yeşil'], ndmi:['Kuru','Nemli'], ndre:['Sarı / düşük','Koyu yeşil / yüksek'], fark:['Geriledi','Gelişti']}[S.katman];
   const kare = c => `<span style="display:inline-block;width:14px;height:10px;background:${c};border-radius:3px"></span>`;
   return `<div class="lejant"><span>${sol}</span><i style="background:linear-gradient(90deg,${g})"></i><span>${sag}</span></div>`
     + (S.katman==='fark' ? '<div class="lejant"><span>Önceki bulutsuz görüntüden bu yana, tarlanın geneline göre değişim. Kırmızı lekeler yerinde bakılacak yerlerdir.</span></div>' : '')
+    + (S.katman==='ndre' ? '<div class="lejant"><span>Yaprak klorofili (NDRE, 20 m çözünürlük). Bitki büyüdükçe artar; aynı dönemde tarlanın bir yerinde daha sarı kalan kısımlar azot eksikliği ya da hastalık işareti olabilir.</span></div>' : '')
     + `<div class="lejant">${kare('#969696')}<span>Bulut / gölge</span>${kare('#286ee6')}<span>Su birikintisi</span></div>`;
 }
 function detay(){
@@ -345,7 +348,7 @@ function detay(){
     <h3>Uydu görüntüsü</h3>
     ${katmanSecici()}
     <div class="tarihler" role="group" aria-label="Görüntü tarihi">${resimli.length?resimli.map(o=>o.sinir
-      ?`<button type="button" data-tarih="${o.t}" aria-pressed="${S.tarih===o.t}" ${KATMAN_VAR(o, S.katman==='yok'?'ndvi':S.katman)?'':'disabled'}>${kisa(o.t)} · ${o.ndvi.toFixed(2)}</button>`
+      ?`<button type="button" data-tarih="${o.t}" aria-pressed="${S.tarih===o.t}" ${KATMAN_VAR(o, S.katman==='yok'?'ndvi':S.katman)?'':'disabled'}>${kisa(o.t)} · ${(KATMAN_DEGER(o, S.katman) ?? o.ndvi).toFixed(2)}</button>`
       :`<button type="button" disabled title="Tarlanın %${Math.round(o.temiz*100)}'i açık">${kisa(o.t)} · bulut</button>`).join(''):'<span class="alt">Henüz görüntü yok.</span>'}</div>
     ${katmanLejant()}
 

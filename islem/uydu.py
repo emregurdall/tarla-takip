@@ -38,6 +38,8 @@ NDVI_RENK = [(-0.1, (165, 0, 38)), (0.15, (244, 109, 67)), (0.3, (254, 224, 139)
              (0.45, (217, 239, 139)), (0.6, (102, 189, 99)), (0.75, (26, 152, 80)), (0.9, (0, 104, 55))]
 FARK_RENK = [(-0.3, (178, 24, 43)), (-0.15, (239, 138, 98)), (-0.05, (253, 219, 199)), (0.0, (247, 247, 247)),
              (0.05, (217, 240, 211)), (0.15, (127, 191, 123)), (0.3, (27, 120, 55))]
+NDRE_RENK = [(-0.05, (166, 97, 26)), (0.1, (233, 209, 111)), (0.2, (194, 223, 111)),
+             (0.3, (120, 195, 90)), (0.45, (46, 154, 70)), (0.6, (11, 93, 44))]
 NDMI_RENK = [(-0.3, (140, 45, 4)), (-0.1, (241, 105, 19)), (0.05, (253, 208, 162)),
              (0.2, (158, 202, 225)), (0.35, (66, 146, 198)), (0.5, (8, 81, 156))]
 
@@ -235,7 +237,8 @@ def isle_item(item, alanlar, resim_klasoru, onceki=None):
                         "ndmi": round(float(np.nanmean(ndmi[gecerli])), 3),
                     })
                     if ndre is not None:
-                        kayit["ndre"] = round(float(np.nanmean(np.clip(ndre[gecerli], -1, 1))), 3)
+                        ndre = np.where(gecerli, np.clip(ndre, -1, 1), np.nan)
+                        kayit["ndre"] = round(float(np.nanmean(ndre[gecerli])), 3)
                     zayif = gecerli & (ndvi < med - 0.1) if med >= 0.3 else np.zeros_like(gecerli)
                     zo = float(zayif.sum()) / max(1, int(gecerli.sum()))
                     kayit["zayif"] = round(zo, 3)
@@ -244,6 +247,8 @@ def isle_item(item, alanlar, resim_klasoru, onceki=None):
                     klasor = os.path.join(resim_klasoru, alan["id"])
                     kayit["sinir"] = png_kaydet(ndvi, kat, t10, crs, NDVI_RENK, os.path.join(klasor, f"{tarih}_ndvi.png"))
                     png_kaydet(ndmi, kat, t10, crs, NDMI_RENK, os.path.join(klasor, f"{tarih}_ndmi.png"))
+                    if ndre is not None:
+                        png_kaydet(ndre, kat, t10, crs, NDRE_RENK, os.path.join(klasor, f"{tarih}_ndre.png"))
 
                     # önceki temiz görüntüye göre değişim
                     o = onceki.get(alan["id"])
