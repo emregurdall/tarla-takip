@@ -87,7 +87,9 @@ def uret(ozellik, su, gozlemler, kardesler, bugun):
                 yorum.append("Zayıf kısım haritada şerit şeklindeyse o damla hatlarında tıkanma, kaçak veya basınç düşüklüğü olabilir.")
             elif sulama == "salma":
                 yorum.append("Salmada bu genelde suyun geç ulaştığı ya da göllendiği kısımlardır; tesviye ve tava uzunluğuna bak.")
-            if zo >= ZAYIF_ORAN and sezonda and evre != "baslangic" and _gun(son["t"], bugun_s) <= 10:
+            onceki_zo = (once[-1].get("zayif") or 0) if once else 0
+            yeni_ya_da_buyuyen = onceki_zo < ZAYIF_ORAN or zo - onceki_zo >= 0.08
+            if zo >= ZAYIF_ORAN and yeni_ya_da_buyuyen and sezonda and evre != "baslangic" and _gun(son["t"], bugun_s) <= 10:
                 uyari.append({"anahtar": f"zayif:{son['t']}", "seviye": "uydu",
                               "metin": f"Tarlanın %{round(zo * 100)} kadarı zayıf ({yer or 'yer belirsiz'}). Haritadan bak."})
 
