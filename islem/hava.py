@@ -8,7 +8,7 @@ log = logging.getLogger("hava")
 
 TAHMIN = "https://api.open-meteo.com/v1/forecast"
 ARSIV = "https://archive-api.open-meteo.com/v1/archive"
-ALANLAR = "et0_fao_evapotranspiration,precipitation_sum"
+ALANLAR = "et0_fao_evapotranspiration,precipitation_sum,temperature_2m_min,temperature_2m_max"
 
 
 def _cek(url, params):
@@ -16,10 +16,16 @@ def _cek(url, params):
     r.raise_for_status()
     d = r.json()["daily"]
     out = {}
-    for t, e, p in zip(d["time"], d["et0_fao_evapotranspiration"], d["precipitation_sum"]):
+    tmin = d.get("temperature_2m_min") or [None] * len(d["time"])
+    tmax = d.get("temperature_2m_max") or [None] * len(d["time"])
+    for t, e, p, n, x in zip(d["time"], d["et0_fao_evapotranspiration"], d["precipitation_sum"], tmin, tmax):
         if e is None:
             continue
         out[t] = {"et0": round(float(e), 2), "p": round(float(p or 0), 1)}
+        if n is not None:
+            out[t]["tmin"] = round(float(n), 1)
+        if x is not None:
+            out[t]["tmax"] = round(float(x), 1)
     return out
 
 

@@ -38,3 +38,18 @@ TEMIZ_ORAN = 0.60      # tarlanın en az bu kadarı bulutsuz olmalı
 
 GERIYE_GUN = 150       # ilk çalıştırmada kaç gün geriye bakılacak
 SAKLANAN_RESIM = 60    # tarla başına saklanacak son görüntü sayısı
+
+# ---- Bitki sağlığı ----
+KLOROFIL_DUSUS = 0.05   # yeşillik yerindeyken NDRE bu kadar düşerse (sararma)
+GERILEME_ORAN = 0.03    # tarlanın bu oranı geri kalanına göre belirgin gerilerse
+GERILEME_HA = 0.2       # ... ve bu alan en az şu kadar hektarsa
+SU_BIRIKINTISI = 0.02   # tarlanın bu oranında su görünürse
+GERIDE = 0.12           # aynı dönem ekilen tarlalardan bu kadar NDVI geride kalırsa
+
+# Don ve sıcak stresi eşikleri (°C), hava tahminindeki en düşük/en yüksek sıcaklığa göre
+DON_MISIR = 0.0               # mısır her dönemde dona hassas
+DON_TAHIL_ERKEN = -8.0        # buğday/arpa kardeşlenme dönemi dayanıklı
+DON_TAHIL_HASSAS = -2.0       # sapa kalkma, başaklanma, çiçeklenme
+SICAK_MISIR_CICEK = 35.0      # tepe püskülü / koçan püskülü döneminde
+SICAK_MISIR = 38.0
+SICAK_TAHIL_DOLUM = 33.0      # tane dolumu

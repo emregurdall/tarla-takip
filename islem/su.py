@@ -105,7 +105,8 @@ def bilanco(ozellik, hava, gozlemler, sulamalar, bugun):
         dr = min(max(dr - etkili - i + eta, 0.0), taw)
         gunler.append({"t": t, "dr": round(dr, 1), "raw": round(raw, 1), "taw": round(taw, 1),
                        "et": round(eta, 2), "et0": w["et0"], "p": yagis, "i": round(i, 1),
-                       "kc": round(kc, 2), "kc_k": kaynak, "evre": evre, "tahmin": w["tahmin"]})
+                       "kc": round(kc, 2), "kc_k": kaynak, "evre": evre, "tahmin": w["tahmin"],
+                       "tmin": w.get("tmin"), "tmax": w.get("tmax"), "gun": gun})
 
     bugunku = [d for d in gunler if not d["tahmin"]]
     if not bugunku:
@@ -145,5 +146,7 @@ def bilanco(ozellik, hava, gozlemler, sulamalar, bugun):
         "et_7": round(sum(d["et"] for d in bugunku[-7:]), 1),
         "yagis_7": round(sum(d["p"] for d in bugunku[-7:]), 1),
         "tahmin_yagis": round(sum(d["p"] for d in gelecek), 1),
+        "sicaklik": [{"t": d["t"], "tmin": d["tmin"], "tmax": d["tmax"], "evre": d["evre"], "gun": d["gun"]}
+                     for d in ([son] + gelecek[:4]) if d.get("tmin") is not None],
         "gunler": gunler[-120:],
     }

@@ -1,4 +1,5 @@
 """Sentinel-2 görüntülerini bulur, tarla bazında NDVI / NDMI hesaplar ve PNG çizer."""
+import datetime as dt
 import logging
 import math
 import os
@@ -35,6 +36,8 @@ GDAL_AYAR = dict(
 
 NDVI_RENK = [(-0.1, (165, 0, 38)), (0.15, (244, 109, 67)), (0.3, (254, 224, 139)),
              (0.45, (217, 239, 139)), (0.6, (102, 189, 99)), (0.75, (26, 152, 80)), (0.9, (0, 104, 55))]
+FARK_RENK = [(-0.3, (178, 24, 43)), (-0.15, (239, 138, 98)), (-0.05, (253, 219, 199)), (0.0, (247, 247, 247)),
+             (0.05, (217, 240, 211)), (0.15, (127, 191, 123)), (0.3, (27, 120, 55))]
 NDMI_RENK = [(-0.3, (140, 45, 4)), (-0.1, (241, 105, 19)), (0.05, (253, 208, 162)),
              (0.2, (158, 202, 225)), (0.35, (66, 146, 198)), (0.5, (8, 81, 156))]
 
@@ -93,7 +96,7 @@ def _yon(dx, dy):
 
 
 def _renklendir(deger, kategori, renkler):
-    """kategori: 0 dışarı, 1 geçerli, 2 bulutlu"""
+    """kategori: 0 dışarı, 1 geçerli, 2 bulutlu, 3 su birikintisi"""
     h, w = deger.shape
     rgba = np.zeros((h, w, 4), np.uint8)
     xs = [s[0] for s in renkler]
@@ -103,6 +106,7 @@ def _renklendir(deger, kategori, renkler):
     rgba[..., 3] = np.where(kategori == 1, 235, 0)
     gri = kategori == 2
     rgba[gri] = (150, 150, 150, 170)
+    rgba[kategori == 3] = (40, 110, 230, 230)
     return rgba
 
 
@@ -127,20 +131,43 @@ def png_kaydet(deger, kategori, t10, crs, renkler, yol):
     return [[round(kuzey + dh * dt.e, 7), round(bati, 7)], [round(kuzey, 7), round(bati + dw * dt.a, 7)]]
 
 
-def isle_item(item, alanlar, resim_klasoru):
+def _komsu_filtre(m, en_az=3):
+    """Tek tük pikselleri atar: en az `en_az` komşusu da işaretli olanlar kalır."""
+    k = np.zeros(m.shape, np.int8)
+    for dy in (-1, 0, 1):
+        for dx in (-1, 0, 1):
+            if dy or dx:
+                k += np.roll(np.roll(m, dy, 0), dx, 1)
+    return m & (k >= en_az)
+
+
+def _yer(maske, referans, W, H):
+    rr, cc = np.nonzero(maske)
+    r0, c0 = np.nonzero(referans)
+    dx = (cc.mean() - c0.mean()) * 10
+    dy = -(rr.mean() - r0.mean()) * 10
+    return _yon(dx, dy) if math.hypot(dx, dy) > 0.12 * max(W, H) * 10 else "dağınık"
+
+
+BANTLAR = {"red": 10, "nir": 10, "swir16": 20, "rededge1": 20, "nir08": 20, "scl": 20}
+
+
+def isle_item(item, alanlar, resim_klasoru, onceki=None):
     """Bir uydu geçişini, kapsadığı tüm tarlalar için işler.
 
     alanlar: [{"id":..., "geom": GeoJSON (EPSG:4326)}]
-    Döner: {alan_id: gözlem sözlüğü}
+    onceki:  {alan_id: önceki temiz görüntünün NDVI dizisi (dizi_sozlugu)} — değişim haritası için
+    Döner: {alan_id: (gözlem sözlüğü, temizse NDVI dizi sözlüğü yoksa None)}
     """
+    onceki = onceki or {}
     epsg = _epsg(item)
     crs = f"EPSG:{epsg}"
     a = item["assets"]
     tarih = item["properties"]["datetime"][:10]
     sonuc = {}
     with rasterio.Env(**GDAL_AYAR):
-        ds = {k: rasterio.open(a[k]["href"]) for k in ("red", "nir", "swir16", "scl")}
-        olc = {k: _olcek(a[k], item) for k in ("red", "nir", "swir16")}
+        ds = {k: rasterio.open(a[k]["href"]) for k in BANTLAR if k in a}
+        olc = {k: _olcek(a[k], item) for k in ds if k != "scl"}
         try:
             kb = ds["red"].bounds
             for alan in alanlar:
@@ -165,8 +192,7 @@ def isle_item(item, alanlar, resim_klasoru):
                     out[: min(H, arr.shape[0]), : min(W, arr.shape[1])] = arr[:H, :W]
                     return out
 
-                ham = {"red": oku(ds["red"], 10), "nir": oku(ds["nir"], 10),
-                       "swir16": oku(ds["swir16"], 20), "scl": oku(ds["scl"], 20)}
+                ham = {k: oku(d, BANTLAR[k]) for k, d in ds.items()}
                 ic = poly.buffer(-10)  # kenardaki yol/hendek piksellerini at
                 if ic.is_empty or ic.area < 0.4 * poly.area:
                     ic = poly
@@ -180,17 +206,25 @@ def isle_item(item, alanlar, resim_klasoru):
                     continue  # tarla bu karonun kenarında, başka karoda tam görünür
                 refl = {k: ham[k].astype(np.float32) * olc[k][0] + olc[k][1] for k in olc}
                 gecerli = icinde & veri & np.isin(ham["scl"], GECERLI_SCL)
-                oran = float(gecerli.sum()) / n_ic
+                su = icinde & veri & (ham["scl"] == 6)
+                oran = float((gecerli | su).sum()) / n_ic  # su birikintisi bulut sayılmaz
                 kayit = {"t": tarih, "item": item["id"], "temiz": round(oran, 3),
                          "bulut_karo": item["properties"].get("eo:cloud_cover")}
+                su_oran = float(su.sum()) / n_ic
+                if su_oran >= 0.02 and oran >= TEMIZ_ORAN:
+                    kayit["su_birikintisi"] = round(su_oran, 3)
                 with np.errstate(divide="ignore", invalid="ignore"):
                     ndvi = (refl["nir"] - refl["red"]) / (refl["nir"] + refl["red"])
                     ndmi = (refl["nir"] - refl["swir16"]) / (refl["nir"] + refl["swir16"])
+                    ndre = None
+                    if "rededge1" in refl and "nir08" in refl:
+                        ndre = (refl["nir08"] - refl["rededge1"]) / (refl["nir08"] + refl["rededge1"])
                 ndvi = np.where(gecerli, np.clip(ndvi, -1, 1), np.nan)
                 ndmi = np.where(gecerli, np.clip(ndmi, -1, 1), np.nan)
-                kat = np.where(icinde, np.where(gecerli, 1, 2), 0).astype(np.uint8)
+                kat = np.where(icinde, np.where(gecerli, 1, np.where(su, 3, 2)), 0).astype(np.uint8)
+                dizi = None
 
-                if oran >= TEMIZ_ORAN:
+                if oran >= TEMIZ_ORAN and gecerli.sum() >= 0.3 * n_ic:
                     v = ndvi[gecerli]
                     med = float(np.median(v))
                     kayit.update({
@@ -200,19 +234,38 @@ def isle_item(item, alanlar, resim_klasoru):
                         "ndvi_p90": round(float(np.percentile(v, 90)), 3),
                         "ndmi": round(float(np.nanmean(ndmi[gecerli])), 3),
                     })
+                    if ndre is not None:
+                        kayit["ndre"] = round(float(np.nanmean(np.clip(ndre[gecerli], -1, 1))), 3)
                     zayif = gecerli & (ndvi < med - 0.1) if med >= 0.3 else np.zeros_like(gecerli)
                     zo = float(zayif.sum()) / max(1, int(gecerli.sum()))
                     kayit["zayif"] = round(zo, 3)
                     if zo >= 0.05:
-                        rr, cc = np.nonzero(zayif)
-                        r0, c0 = np.nonzero(gecerli)
-                        dx = (cc.mean() - c0.mean()) * 10
-                        dy = -(rr.mean() - r0.mean()) * 10
-                        kayit["yon"] = _yon(dx, dy) if math.hypot(dx, dy) > 0.12 * max(W, H) * 10 else "dağınık"
+                        kayit["yon"] = _yer(zayif, gecerli, W, H)
                     klasor = os.path.join(resim_klasoru, alan["id"])
                     kayit["sinir"] = png_kaydet(ndvi, kat, t10, crs, NDVI_RENK, os.path.join(klasor, f"{tarih}_ndvi.png"))
                     png_kaydet(ndmi, kat, t10, crs, NDMI_RENK, os.path.join(klasor, f"{tarih}_ndmi.png"))
-                sonuc[alan["id"]] = kayit
+
+                    # önceki temiz görüntüye göre değişim
+                    o = onceki.get(alan["id"])
+                    if (o and o["t"] < tarih and o["epsg"] == epsg and o["x0"] == x0 and o["y1"] == y1
+                            and o["ndvi"].shape == ndvi.shape
+                            and (dt.date.fromisoformat(tarih) - dt.date.fromisoformat(o["t"])).days <= 25):
+                        p = o["ndvi"].astype(np.float32)
+                        ikisi = gecerli & ~np.isnan(p)
+                        if ikisi.sum() >= 0.5 * n_ic:
+                            d = np.where(ikisi, ndvi - p, np.nan)
+                            m = float(np.nanmedian(d))
+                            dus = _komsu_filtre(ikisi & (d < m - 0.12) & (p >= 0.3))
+                            fr = float(dus.sum()) / int(ikisi.sum())
+                            kayit.update({"fark_t": o["t"], "fark_med": round(m, 3),
+                                          "gerileme": round(fr, 3), "gerileme_ha": round(dus.sum() * 0.01, 2)})
+                            if fr >= 0.02:
+                                kayit["gerileme_yon"] = _yer(dus, ikisi, W, H)
+                            kat_f = np.where(icinde, np.where(ikisi, 1, np.where(su, 3, 2)), 0).astype(np.uint8)
+                            png_kaydet(d - m, kat_f, t10, crs, FARK_RENK, os.path.join(klasor, f"{tarih}_fark.png"))
+                            kayit["fark"] = True
+                    dizi = {"t": tarih, "epsg": epsg, "x0": x0, "y1": y1, "ndvi": ndvi.astype(np.float16)}
+                sonuc[alan["id"]] = (kayit, dizi)
         finally:
             for d in ds.values():
                 d.close()

@@ -1,7 +1,9 @@
 """Tarla için Türkçe yorum cümleleri ve bildirim uyarıları üretir."""
 import datetime as dt
 
-from .ayarlar import NDMI_DUSUS, NDVI_DUSUS, URUNLER, ZAYIF_ORAN
+from .ayarlar import (DON_MISIR, DON_TAHIL_ERKEN, DON_TAHIL_HASSAS, GERIDE, GERILEME_HA, GERILEME_ORAN,
+                      KLOROFIL_DUSUS, NDMI_DUSUS, NDVI_DUSUS, SICAK_MISIR, SICAK_MISIR_CICEK, SICAK_TAHIL_DOLUM,
+                      SU_BIRIKINTISI, URUNLER, ZAYIF_ORAN)
 
 EVRE_ADI = {"baslangic": "çıkış / başlangıç", "gelisme": "gelişme", "orta": "tam gelişme (en çok su istediği dönem)",
             "gec": "olgunlaşma"}
@@ -68,13 +70,22 @@ def uret(ozellik, su, gozlemler, kardesler, bugun):
                 neden = " Olgunlaşmaya bağlı düşüş normaldir." if evre == "gec" else ""
                 yorum.append(f"Son {g} günde NDVI {abs(fark):.2f} azaldı.{neden}")
                 if sezonda and evre in ("gelisme", "orta") and -fark >= NDVI_DUSUS and kac <= 10:
-                    uyari.append({"anahtar": f"ndvi:{son['t']}", "seviye": "uydu",
+                    uyari.append({"anahtar": f"ndvi:{son['t']}", "seviye": "saglik",
                                   "metin": f"NDVI {g} günde {o['ndvi']:.2f} → {son['ndvi']:.2f} düştü."})
             dn = son["ndmi"] - o["ndmi"]
             if sezonda and evre in ("gelisme", "orta") and -dn >= NDMI_DUSUS and abs(fark) < NDVI_DUSUS and kac <= 10:
                 yorum.append("Yeşillik henüz yerinde ama yaprak nemi (NDMI) düşüyor; bu, su stresinin erken işareti olabilir.")
-                uyari.append({"anahtar": f"ndmi:{son['t']}", "seviye": "uydu",
+                uyari.append({"anahtar": f"ndmi:{son['t']}", "seviye": "saglik",
                               "metin": f"Yaprak nemi (NDMI) {o['ndmi']:.2f} → {son['ndmi']:.2f} düştü; erken su stresi işareti olabilir."})
+            if (o.get("ndre") is not None and son.get("ndre") is not None and sezonda
+                    and evre in ("gelisme", "orta") and kac <= 10):
+                dre = son["ndre"] - o["ndre"]
+                if -dre >= KLOROFIL_DUSUS and fark > -0.04:
+                    yorum.append(f"Yeşil örtü yerinde ama klorofil göstergesi (NDRE) {o['ndre']:.2f} → {son['ndre']:.2f} düştü: "
+                                 "yapraklarda sararma başlıyor olabilir. Azot eksikliği, pas gibi yaprak hastalıkları "
+                                 "ya da kök sorunu olabilir; yaprakları yakından kontrol et.")
+                    uyari.append({"anahtar": f"klorofil:{son['t']}", "seviye": "saglik",
+                                  "metin": f"Klorofil (NDRE) {g} günde {o['ndre']:.2f} → {son['ndre']:.2f} düştü; yapraklarda sararma başlıyor olabilir (azot, hastalık?)."})
         if sezonda and son["ndvi"] > 0.4 and son["ndmi"] < 0.0 and evre in ("gelisme", "orta"):
             yorum.append(f"Yaprak nemi (NDMI {son['ndmi']:.2f}) düşük.")
 
@@ -90,13 +101,38 @@ def uret(ozellik, su, gozlemler, kardesler, bugun):
             onceki_zo = (once[-1].get("zayif") or 0) if once else 0
             yeni_ya_da_buyuyen = onceki_zo < ZAYIF_ORAN or zo - onceki_zo >= 0.08
             if zo >= ZAYIF_ORAN and yeni_ya_da_buyuyen and sezonda and evre != "baslangic" and _gun(son["t"], bugun_s) <= 10:
-                uyari.append({"anahtar": f"zayif:{son['t']}", "seviye": "uydu",
+                uyari.append({"anahtar": f"zayif:{son['t']}", "seviye": "saglik",
                               "metin": f"Tarlanın %{round(zo * 100)} kadarı zayıf ({yer or 'yer belirsiz'}). Haritadan bak."})
+
+        gr = son.get("gerileme") or 0
+        if son.get("fark") and gr >= GERILEME_ORAN and (son.get("gerileme_ha") or 0) >= GERILEME_HA and evre != "gec" and kac <= 20:
+            dekar = round(son["gerileme_ha"] * 10)
+            yer = son.get("gerileme_yon")
+            yer_s = "dağınık lekeler halinde" if yer == "dağınık" else f"{yer} tarafında" if yer else ""
+            gg = _gun(son["fark_t"], son["t"])
+            yorum.append(f"Son {gg} günde tarlanın yaklaşık {dekar} dekarlık bir kısmı ({yer_s}) geri kalanına göre belirgin geriledi. "
+                         "Hastalık, zararlı, dolu, yatma, su birikmesi ya da hayvan/makine hasarı olabilir; "
+                         "haritada Değişim katmanına bak ve yerinde kontrol et.")
+            if sezonda and kac <= 10:
+                uyari.append({"anahtar": f"gerileme:{son['t']}", "seviye": "saglik",
+                              "metin": f"Son {gg} günde yaklaşık {dekar} dekarlık bir kısım ({yer_s}) belirgin geriledi. Yerinde kontrol et."})
 
         if kardesler and sezonda and evre != "baslangic":
             ort = sorted(kardesler)[len(kardesler) // 2]
             if son["ndvi"] < ort - 0.1:
-                yorum.append(f"Aynı ürünlü diğer tarlalarının ortası NDVI {ort:.2f}; bu tarla onlardan geride.")
+                yorum.append(f"Aynı dönemde ekilen aynı ürünlü tarlalarının ortası NDVI {ort:.2f}; bu tarla onlardan geride.")
+            if son["ndvi"] < ort - GERIDE and kac <= 10:
+                uyari.append({"anahtar": "geride", "seviye": "saglik", "tekrar": 14,
+                              "metin": f"Aynı dönemde ekilen tarlalarının gerisinde: NDVI {son['ndvi']:.2f}, diğerleri {ort:.2f}."})
+
+    sb = [o for o in gozlemler if o.get("su_birikintisi")]
+    if sb and _gun(sb[-1]["t"], bugun_s) <= 7 and not any(
+            o["t"] > sb[-1]["t"] and o.get("ndvi") is not None and not o.get("su_birikintisi") for o in gozlemler):
+        yuzde = round(sb[-1]["su_birikintisi"] * 100)
+        yorum.append(f"{_tr(sb[-1]['t'])} görüntüsünde tarlanın yaklaşık %{yuzde} kadarında su birikintisi var (haritada mavi). "
+                     "Birkaç günden uzun kalırsa kökler havasız kalır; drenaja bak.")
+        uyari.append({"anahtar": f"su_birikintisi:{sb[-1]['t']}", "seviye": "saglik",
+                      "metin": f"Tarlanın %{yuzde} kadarında su birikintisi görünüyor ({_tr(sb[-1]['t'])})."})
 
     if sezonda:
         u = URUNLER[ozellik["urun"]]
@@ -118,4 +154,38 @@ def uret(ozellik, su, gozlemler, kardesler, bugun):
             yorum.append(f"Önümüzdeki 7 günde yaklaşık {su['tahmin_yagis']:.0f} mm yağış bekleniyor.")
         if su.get("sulama_sayisi", 0) == 0 and d in ("acil", "yakin") and su["gun"] > 25:
             yorum.append("Bu sezon için hiç sulama kaydı yok. Suladıysan kaydet; kayıt olmadan hesap gerçeği yansıtmaz.")
+        for metin, anahtar in _hava_riskleri(ozellik["urun"], u, su.get("sicaklik") or []):
+            yorum.append(metin)
+            uyari.append({"anahtar": anahtar, "seviye": "hava", "metin": metin})
     return yorum, uyari
+
+
+def _hava_riskleri(urun, u, gunler):
+    """Önümüzdeki günlerde bitkinin evresine göre don ve sıcak stresi."""
+    don, sicak = None, None
+    l1, l2, l3, _ = u["evre"]
+    for d in gunler:
+        n, x, gun = d.get("tmin"), d.get("tmax"), d.get("gun", 0)
+        if urun == "misir":
+            if n is not None and n <= DON_MISIR and not don:
+                don = (d, "mısır dona çok hassastır; fideler ve yapraklar zarar görebilir")
+            esik = SICAK_MISIR_CICEK if d["evre"] == "orta" else SICAK_MISIR
+            if x is not None and x >= esik and d["evre"] in ("gelisme", "orta") and not sicak:
+                sicak = (d, "çiçeklenme döneminde tozlanma ve koçan bağlama zarar görebilir; toprakta su eksik olmasın"
+                         if d["evre"] == "orta" else "bitki strese girebilir; toprakta su eksik olmasın")
+        else:
+            hassas = d["evre"] in ("orta", "gec") or (d["evre"] == "gelisme" and gun >= l1 + 0.6 * l2)
+            esik = DON_TAHIL_HASSAS if hassas else DON_TAHIL_ERKEN
+            if n is not None and n <= esik and not don:
+                don = (d, "sapa kalkma ve başaklanma döneminde don başağa zarar verebilir" if hassas
+                       else "bu kadar sert don genç bitkilere zarar verebilir")
+            if x is not None and x >= SICAK_TAHIL_DOLUM and gun >= l1 + l2 and not sicak:
+                sicak = (d, "tane dolumu döneminde sıcak taneyi cılız bırakabilir")
+    sonuc = []
+    if don:
+        d, neden = don
+        sonuc.append((f"Don uyarısı: {_tr(d['t'])} için {d['tmin']:.0f} °C bekleniyor; {neden}.", f"don:{d['t']}"))
+    if sicak:
+        d, neden = sicak
+        sonuc.append((f"Sıcak uyarısı: {_tr(d['t'])} için {d['tmax']:.0f} °C bekleniyor; {neden}.", f"sicak:{d['t']}"))
+    return sonuc

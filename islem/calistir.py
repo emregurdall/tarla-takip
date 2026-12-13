@@ -12,6 +12,7 @@ import sys
 import time
 from zoneinfo import ZoneInfo
 
+import numpy as np
 from shapely.geometry import shape
 
 from . import hava, su, telegram, uydu, yorum
@@ -27,6 +28,24 @@ SONUC = os.path.join(DOCS, "sonuc")
 RESIM = os.path.join(SONUC, "img")
 TZ = ZoneInfo("Europe/Istanbul")
 SURE_SINIRI = 40 * 60  # uydu işleme için en fazla 40 dakika; kalan bir sonraki çalışmaya
+SURUM = 2  # hesaplama yöntemi değişince artır: tüm geçmiş yeniden işlenir
+
+
+def _dizi_klasoru():
+    return os.path.join(SONUC, "dizi")
+
+
+def dizi_oku(aid):
+    try:
+        with np.load(os.path.join(_dizi_klasoru(), f"{aid}.npz")) as z:
+            return {"t": str(z["t"]), "epsg": int(z["epsg"]), "x0": float(z["x0"]), "y1": float(z["y1"]), "ndvi": z["ndvi"]}
+    except (FileNotFoundError, KeyError, ValueError, OSError):
+        return None
+
+
+def dizi_yaz(aid, d):
+    os.makedirs(_dizi_klasoru(), exist_ok=True)
+    np.savez_compressed(os.path.join(_dizi_klasoru(), f"{aid}.npz"), t=d["t"], epsg=d["epsg"], x0=d["x0"], y1=d["y1"], ndvi=d["ndvi"])
 
 DURUM_ADI = {"acil": "🔴 Sulama zamanı", "yakin": "🟠 Sulama yaklaşıyor", "izle": "🟡 Bu hafta sulama",
              "iyi": "🟢 Su yeterli", "sezon_disi": "⚪ Sezon dışı", "eksik": "⚪ Bilgi eksik"}
@@ -126,12 +145,20 @@ def main():
     # ---------- 2. Uydu görüntüleri ----------
     islenen = durum.setdefault("islenen", {})
     canli = {a["id"] for a in alanlar}
+    if durum.get("surum", 1) < SURUM:
+        log.info("Hesaplama yöntemi güncellendi: tüm geçmiş yeniden işlenecek")
+        islenen.clear()
+        durum["surum"] = SURUM
     for aid in list(islenen):
         if aid not in canli:
             islenen.pop(aid)
             gozlem.pop(aid, None)
             shutil.rmtree(os.path.join(RESIM, aid), ignore_errors=True)
-    bas = {}
+            try:
+                os.remove(os.path.join(_dizi_klasoru(), f"{aid}.npz"))
+            except FileNotFoundError:
+                pass
+    bas, diziler = {}, {}
     for a in alanlar:
         k = islenen.get(a["id"])
         if not k or k.get("hash") != a["hash"]:  # yeni ya da sınırı değişmiş tarla
@@ -139,8 +166,11 @@ def main():
             gozlem[a["id"]] = []
             shutil.rmtree(os.path.join(RESIM, a["id"]), ignore_errors=True)
             bas[a["id"]] = bugun - dt.timedelta(days=GERIYE_GUN)
+            diziler[a["id"]] = []
         else:
             bas[a["id"]] = bugun - dt.timedelta(days=15)
+            d = dizi_oku(a["id"])
+            diziler[a["id"]] = [d] if d else []
     yeni_goruntu = set()
     if alanlar:
         try:
@@ -165,14 +195,19 @@ def main():
                     hedef.append(a)
                 if not hedef:
                     continue
+                onceki = {}
+                for a in hedef:
+                    adaylar = [d for d in diziler[a["id"]] if d["t"] < t]
+                    if adaylar:
+                        onceki[a["id"]] = adaylar[-1]
                 try:
-                    sonuc = uydu.isle_item(it, hedef, RESIM)
+                    sonuc = uydu.isle_item(it, hedef, RESIM, onceki)
                 except Exception as e:
                     log.warning("%s işlenemedi: %s", it["id"], e)
                     continue
                 for a in hedef:
                     islenen[a["id"]]["items"] = (islenen[a["id"]]["items"] + [it["id"]])[-400:]
-                for aid, kayit in sonuc.items():
+                for aid, (kayit, dizi) in sonuc.items():
                     liste = gozlem.setdefault(aid, [])
                     eski = next((o for o in liste if o["t"] == kayit["t"]), None)
                     if eski and eski.get("temiz", 0) >= kayit["temiz"]:
@@ -181,11 +216,17 @@ def main():
                         liste.remove(eski)
                     liste.append(kayit)
                     liste.sort(key=lambda o: o["t"])
+                    if dizi is not None:
+                        dl = [d for d in diziler[aid] if d["t"] != dizi["t"]] + [dizi]
+                        diziler[aid] = sorted(dl, key=lambda d: d["t"])[-3:]
                     if kayit.get("ndvi") is not None:
                         yeni_goruntu.add(aid)
                 log.info("%s: %d tarla işlendi", it["id"], len(sonuc))
         except Exception as e:
             log.exception("Uydu araması başarısız: %s", e)
+        for aid, dl in diziler.items():
+            if dl:
+                dizi_yaz(aid, dl[-1])
 
     # ---------- 3. Hava ve su bilançosu ----------
     tum_sulama = [s for s in sulamalar + tg_sulamalar if s.get("alan") and s.get("t")]
@@ -241,6 +282,7 @@ def main():
             "id": a["id"], "ad": a["ad"], "ozellik": p, "durum": b.get("durum", "eksik"),
             "su": b, "yorum": yorumlar, "uyarilar": uyarilar,
             "gozlem": gozlem.get(a["id"], []),
+            "saglik": [u["metin"] for u in uyarilar if u["seviye"] in ("saglik", "hava")],
         })
 
     # ---------- 5. Bildirim ----------
@@ -249,12 +291,12 @@ def main():
         if bilanco.get(a["id"], {}).get("durum") not in ("acil", "yakin"):
             for k in [k for k in gonderilen if k.startswith(a["id"] + "|su:")]:
                 gonderilen.pop(k)
-    bekleme = {"acil": 2, "yakin": 4}
+    bekleme = {"acil": 2, "yakin": 4}  # gün; tarihli uyarılar zaten bir kez gider
     gidecek = {}
     for a, u in tum_uyari:
         k = f"{a['id']}|{u['anahtar']}"
         son = gonderilen.get(k)
-        if son and (bugun - dt.date.fromisoformat(son)).days < bekleme.get(u["seviye"], 10 ** 6):
+        if son and (bugun - dt.date.fromisoformat(son)).days < u.get("tekrar", bekleme.get(u["seviye"], 10 ** 6)):
             continue
         if u["seviye"] == "yakin" and gonderilen.get(f"{a['id']}|su:acil"):
             continue
@@ -274,7 +316,8 @@ def main():
                     alt = ", ".join(x for x in [URUNLER.get(p.get("urun"), {}).get("ad"), SULAMA_ADI.get(p.get("sulama"))] if x)
                     satirlar.append(f"\n<b>{telegram_kacis(a['ad'])}</b>" + (f" ({alt})" if alt else ""))
                     for u in us:
-                        isaret = {"acil": "🔴", "yakin": "🟠", "uydu": "🛰"}.get(u["seviye"], "•")
+                        isaret = {"su:acil": "🔴", "su:yakin": "🟠", "don": "❄️", "sicak": "🌡",
+                                  "su_birikintisi": "🌊"}.get(u["anahtar"].split(":")[0] if not u["anahtar"].startswith("su:") else u["anahtar"], "🌱")
                         satirlar.append(f"{isaret} {u['metin']}")
                     if adres:
                         satirlar.append(f'<a href="{adres}#{aid}">Haritada aç</a>')
@@ -305,7 +348,7 @@ def main():
         temiz = [o for o in c["gozlem"] if o.get("sinir")]
         for o in temiz[:-SAKLANAN_RESIM]:
             o.pop("sinir", None)
-            for tur in ("ndvi", "ndmi"):
+            for tur in ("ndvi", "ndmi", "fark"):
                 try:
                     os.remove(os.path.join(RESIM, c["id"], f"{o['t']}_{tur}.png"))
                 except FileNotFoundError:

@@ -14,6 +14,15 @@ Sentinel-2 uydu görüntüleriyle tarlaların NDVI (yeşillik) ve NDMI (yaprak n
    - Yeşillik yerindeyken NDMI'nın düşmesi (su stresinin erken işareti)
    - Tarlanın bir kısmının geri kalanından belirgin şekilde zayıf olması (damlada tıkanan hat, salmada suyun ulaşmadığı uç)
 
+3. **Bitki sağlığı.** Sulamadan bağımsız olarak şunlar da uyarı verir:
+   - **Yerel gerileme:** Önceki bulutsuz görüntüye göre tarlanın bir kısmı geri kalanından belirgin şekilde gerilediyse (hastalık, zararlı, dolu, yatma, hayvan/makine hasarı). Haritada *Değişim* katmanında kırmızı görünür.
+   - **Klorofil düşüşü (sararma):** Yeşillik yerindeyken kırmızı kenar bandından hesaplanan NDRE düşerse (azot eksikliği, pas gibi yaprak hastalıkları).
+   - **Su birikintisi:** Tarlanın bir kısmında su görünürse (haritada mavi).
+   - **Geride kalma:** Aynı ürünlü ve en fazla 7 gün arayla ekilmiş tarlalarının belirgin gerisinde kalırsa.
+   - **Don ve sıcak:** Önümüzdeki günlerin tahmini, bitkinin o anki evresi için tehlikeli soğuk ya da sıcak gösteriyorsa (eşikler `islem/ayarlar.py`).
+
+   Uydu sorunun **yerini ve zamanını** gösterir, **sebebini** söyleyemez; uyarı gelince yerinde bakmak gerekir.
+
 ## Kullanım
 
 - **Tarla eklemek:** Sayfada *+ Tarla ekle*, köşelere sırayla dokun, *Bitir*. Ad, ürün, ekim tarihi, sulama tipi ve toprak türünü gir.

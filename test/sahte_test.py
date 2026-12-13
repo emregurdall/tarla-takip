@@ -83,7 +83,12 @@ for k, gun in enumerate(range(70, -1, -5)):
     nir = red * (1 + hedef) / (1 - hedef)
     nir[:, 80:100] *= 0.6  # A tarlasının doğusunda zayıf şerit
     swir = nir * (1 - (0.25 if gun > 12 else 0.05)) / (1 + (0.25 if gun > 12 else 0.05))
+    if gun < 8:
+        nir[120:140, 115:135] *= 0.55  # B tarlasında yerel hasar (gerileme)
+    rededge = red * 1.6 + (0.06 if gun < 5 else 0.02)  # son günlerde klorofil düşüşü
     scl = np.full((N10 // 2, N10 // 2), 4, np.uint8)
+    if gun == 0:
+        scl[72:78, 70:80] = 6  # B tarlasında su birikintisi
     if k % 4 == 1:
         scl[:, :] = 9  # tamamen bulutlu gün
     if k % 4 == 2:
@@ -94,12 +99,15 @@ for k, gun in enumerate(range(70, -1, -5)):
     karo_yaz(p + "_B08", dn(nir), 10)
     karo_yaz(p + "_B11", dn(swir[::2, ::2]), 20)
     karo_yaz(p + "_SCL", scl, 20)
+    karo_yaz(p + "_B05", dn(rededge[::2, ::2]), 20)
+    karo_yaz(p + "_B8A", dn(nir[::2, ::2]), 20)
     band = {"scale": 0.0001, "offset": -0.1, "nodata": 0}
     itemler.append({
         "id": f"S2X_T35SNB_{p}_L2A", "bbox": [LON0 - 0.1, LAT0 - 0.1, LON0 + 0.1, LAT0 + 0.1],
         "properties": {"datetime": f"{t}T09:10:00Z", "proj:epsg": 32635, "eo:cloud_cover": 20},
         "assets": {k2: {"href": f"http://localhost:8765/{p}_{b}.tif", "raster:bands": [band]}
-                   for k2, b in (("red", "B04"), ("nir", "B08"), ("swir16", "B11"), ("scl", "SCL"))},
+                   for k2, b in (("red", "B04"), ("nir", "B08"), ("swir16", "B11"), ("scl", "SCL"),
+                                     ("rededge1", "B05"), ("nir08", "B8A"))},
     })
 
 srv = http.server.ThreadingHTTPServer(("localhost", 8765), functools.partial(
@@ -123,7 +131,8 @@ def sahte_cek(url, params):
     out, g = {}, bas
     while g <= bit:
         out[g.isoformat()] = {"et0": round(5.5 + rng.normal(0, 0.5), 2),
-                              "p": float(12 if g == BUGUN - dt.timedelta(days=40) else 0)}
+                              "p": float(12 if g == BUGUN - dt.timedelta(days=40) else 0),
+                              "tmin": -1.0 if g == BUGUN + dt.timedelta(days=2) else 8.0, "tmax": 24.0}
         g += dt.timedelta(days=1)
     return out
 
@@ -143,6 +152,7 @@ for a in v["alanlar"]:
     print("  son:", [o for o in a["gozlem"] if o.get("ndvi") is not None][-1])
     for y in a["yorum"]:
         print("  -", y)
+    print("  sağlık:", a["saglik"])
     for u in a["uyarilar"]:
         print("  !", u)
 srv.shutdown()
