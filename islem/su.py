@@ -65,6 +65,11 @@ def bilanco(ozellik, hava, gozlemler, sulamalar, bugun):
         return {"durum": "sezon_disi", "neden": "hasat"}
 
     taw_m = TOPRAK.get(ozellik.get("toprak") or VARSAYILAN_TOPRAK, TOPRAK[VARSAYILAN_TOPRAK])["su"]
+    try:  # toprak analizinden girilmiş değer varsa o geçerli
+        if ozellik.get("su_tutma"):
+            taw_m = min(max(float(ozellik["su_tutma"]), 30.0), 300.0)
+    except (TypeError, ValueError):
+        pass
     vars_mm = VARSAYILAN_SULAMA_MM.get(ozellik.get("sulama"), 50)
     sul = {}
     for s in sulamalar:

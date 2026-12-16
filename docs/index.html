@@ -340,7 +340,7 @@ function detay(){
   $('#panel').innerHTML = `
     <button class="geri" data-geri>← Tüm tarlalar</button>
     <h2>${esc(t.ad)}</h2>
-    <p class="alt">${esc([altBilgi(t), TOPRAK[t.p.toprak], t.p.ekim?`ekim ${uzun(t.p.ekim)}`:'', su.gun!=null?`${su.gun}. gün, ${EVRE[su.evre]||''}`:''].filter(Boolean).join(' · '))}</p>
+    <p class="alt">${esc([altBilgi(t), TOPRAK[t.p.toprak] + (t.p.su_tutma?` (${t.p.su_tutma} mm/m${t.p.toprak_not?', analiz':''})`:''), t.p.ekim?`ekim ${uzun(t.p.ekim)}`:'', su.gun!=null?`${su.gun}. gün, ${EVRE[su.evre]||''}`:''].filter(Boolean).join(' · '))}</p>
     <div class="kutu durum-${d[1]}"><b>${d[0]}</b>${esc(kutu)}</div>
     ${s?.saglik?.length?`<div class="kutu saglik"><b>Bitki sağlığı: ${s.saglik.length} uyarı</b><ul>${s.saglik.map(y=>`<li>${esc(y)}</li>`).join('')}</ul></div>`:''}
     <ul class="yorum">${(s?.yorum||[]).map(y=>`<li>${esc(y)}</li>`).join('')}</ul>
@@ -448,10 +448,12 @@ function bilgiFormu(t, geom){
     <label>Ekim tarihi<input type="date" name="ekim" value="${esc(p.ekim||'')}"></label>
     <label>Sulama${secim('sulama', SULAMA, p.sulama||'salma')}</label>
     <label>Toprak${secim('toprak', TOPRAK, p.toprak||'tinli')}</label>
+    <label>Su tutma kapasitesi, mm/m (toprak analizin varsa; boşsa toprak türüne göre)<input type="number" name="su_tutma" min="30" max="300" step="1" inputmode="numeric" value="${esc(p.su_tutma||'')}" placeholder="${{kumlu:70,tinli:150,killi_tinli:170,killi:190}[p.toprak||'tinli']}"></label>
+    ${p.toprak_not?`<p class="alt">${esc(p.toprak_not)}</p>`:''}
     <label>Hasat tarihi (hasat edince gir; boşsa tahmin edilir)<input type="date" name="hasat" value="${esc(p.hasat||'')}"></label>
     <div class="btns"><button value="iptal" formnovalidate>Vazgeç</button><button class="ana-btn" value="tamam">Kaydet</button></div>`,
   async fd=>{
-    const yeni={ad:fd.get('ad').trim(), urun:fd.get('urun')||null, ekim:fd.get('ekim')||null, sulama:fd.get('sulama'), toprak:fd.get('toprak'), hasat:fd.get('hasat')||null};
+    const yeni={ad:fd.get('ad').trim(), urun:fd.get('urun')||null, ekim:fd.get('ekim')||null, sulama:fd.get('sulama'), toprak:fd.get('toprak'), hasat:fd.get('hasat')||null, su_tutma:fd.get('su_tutma')?Number(fd.get('su_tutma')):null};
     if(yeni.urun && !yeni.ekim){ bildir('Ürün seçtiysen ekim tarihini de gir.'); return false }
     const id = t?.id || 't'+Date.now().toString(36);
     S.fc = await GH.degistir('docs/veri/alanlar.geojson', fc=>{
