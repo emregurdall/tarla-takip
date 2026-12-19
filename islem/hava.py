@@ -29,25 +29,38 @@ def _cek(url, params):
     return out
 
 
+_denenen = set()  # bu çalışmada başarısız denenen (konum, gün)
+
+
 def saatlik_sicaklik(lat, lon, zaman_utc, onbellek):
     """Belirli bir andaki 2 m hava sıcaklığı (°C), saatlik veriden ara değerle. Hata olursa None."""
     key = anahtar(lat, lon)
     gun = zaman_utc.date()
     depo = onbellek.setdefault("_saatlik", {}).setdefault(key, {})
-    if gun.isoformat() not in depo:
-        eski = (dt.datetime.now(dt.timezone.utc).date() - gun).days > 6
-        params = {"latitude": round(lat, 2), "longitude": round(lon, 2), "hourly": "temperature_2m",
-                  "start_date": gun.isoformat(), "end_date": gun.isoformat(), "timezone": "GMT"}
+    if gun.isoformat() not in depo and (key, gun) not in _denenen:
+        _denenen.add((key, gun))
+        bugun = dt.datetime.now(dt.timezone.utc).date()
+        # Son 90 gün tahmin servisinden tek istekte (hızlı); daha eskisi arşivden 60 günlük parça halinde
+        if (bugun - gun).days <= 88:
+            url, params = TAHMIN, {"past_days": 92, "forecast_days": 1}
+        else:
+            son = min(gun + dt.timedelta(days=45), bugun - dt.timedelta(days=88))
+            url, params = ARSIV, {"start_date": (gun - dt.timedelta(days=15)).isoformat(), "end_date": son.isoformat()}
+        params.update({"latitude": round(lat, 2), "longitude": round(lon, 2), "hourly": "temperature_2m", "timezone": "GMT"})
         try:
-            r = requests.get(ARSIV if eski else TAHMIN, params=params, timeout=60)
+            r = requests.get(url, params=params, timeout=40)
             r.raise_for_status()
-            sic = r.json()["hourly"]["temperature_2m"]
-            if len(sic) < 24 or any(v is None for v in sic[:24]):
-                return None
-            depo[gun.isoformat()] = [round(float(v), 1) for v in sic[:24]]
+            h = r.json()["hourly"]
+            gunluk_s = {}
+            for t, v in zip(h["time"], h["temperature_2m"]):
+                gunluk_s.setdefault(t[:10], []).append(v)
+            for g, v in gunluk_s.items():
+                if len(v) == 24 and all(x is not None for x in v) and g < bugun.isoformat():
+                    depo[g] = [round(float(x), 1) for x in v]
         except Exception as e:
             log.warning("Saatlik sıcaklık alınamadı (%s %s): %s", key, gun, e)
-            return None
+    if gun.isoformat() not in depo:
+        return None
     s = depo[gun.isoformat()]
     h = zaman_utc.hour + zaman_utc.minute / 60
     i = min(int(h), 22)

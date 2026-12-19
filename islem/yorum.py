@@ -256,9 +256,9 @@ def susuzluk(ozellik, su, gozlemler, isil, bugun):
         o = once[-1]
         g = _gun(o["t"], son["t"])
         dn, dv = son["ndmi"] - o["ndmi"], son["ndvi"] - o["ndvi"]
-        if son["ndvi"] < ISIL_MIN_NDVI:
+        if son["ndvi"] < ISIL_MIN_NDVI or evre == "baslangic":
             k3.update(durum="veri_yok", tarih=son["t"], deger=f"Bitki örtüsü az (NDVI {son['ndvi']:.2f})",
-                      aciklama="NDMI yaprak suyunu ölçer; yaprak azken anlamlı değil.")
+                      aciklama="NDMI yaprak suyunu ölçer; çıkış döneminde ve yaprak azken anlamlı değil.")
         else:
             k3.update(tarih=son["t"], deger=f"NDMI {o['ndmi']:.2f} → {son['ndmi']:.2f} ({g} günde {dn:+.2f})",
                       durum="var" if -dn >= 0.08 and dv > -0.08 else "zayif" if -dn >= 0.04 else "yok",
