@@ -217,7 +217,7 @@ def karsilastir(ozellik, sezonlar, duz, seri, gozlem_liste, bugun):
         m = (xs >= e) & (xs <= e + uzunluk)
         if m.sum() < 5:
             continue
-        egriler.append({"etiket": f"{s['zirve'][:4]} ({'ekim girildi' if s['ekim'] else 'tahmini ekim'})",
+        egriler.append({"etiket": f"{s['zirve'][:4]} ({'ekim girildi' if s['ekim'] else 'tahmini ekim'})", "girilen": bool(s["ekim"]),
                         "yil": int(s["zirve"][:4]), "nokta": [[int(g - e), round(float(v), 3)] for g, v in zip(xs[m], ys[m])]})
     bu = [[(dt.date.fromisoformat(o["t"]) - ekim_g).days, o["ndvi"]] for o in gozlem_liste
           if o.get("ndvi") is not None and o["t"] >= ekim]
@@ -225,14 +225,15 @@ def karsilastir(ozellik, sezonlar, duz, seri, gozlem_liste, bugun):
     if not bu or not egriler:
         return sonuc
     g_son, v_son = bu[-1]
-    degerler = []
+    degerler, girilen = [], 0
     for e in egriler:
         n = np.array(e["nokta"])
         if n[:, 0].min() <= g_son <= n[:, 0].max():
             i = np.searchsorted(n[:, 0], g_son)
             if i > 0 and n[i, 0] - n[i - 1, 0] <= 25:
                 degerler.append(float(np.interp(g_son, n[:, 0], n[:, 1])))
-    sonuc.update({"gun": int(g_son), "deger": v_son, "n": len(degerler)})
+                girilen += e["girilen"]
+    sonuc.update({"gun": int(g_son), "deger": v_son, "n": len(degerler), "n_girilen": girilen})
     if degerler:
         sonuc.update({"ort": round(float(np.mean(degerler)), 3), "min": round(min(degerler), 3),
                       "max": round(max(degerler), 3)})

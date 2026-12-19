@@ -312,10 +312,12 @@ def gecmis_yorum(k, bugun):
     g, v, n = k["gun"], k["deger"], k["n"]
     metin = (f"Ekimden sonraki {g}. günde bu yıl NDVI {v:.2f}; geçmiş {n} sezonda aynı gün ortalama "
              f"{k['ort']:.2f} ({k['min']:.2f}–{k['max']:.2f}).")
+    if k.get("n_girilen", 0) < n:
+        metin += f" ({n - k.get('n_girilen', 0)} sezonun ekim tarihi tahmini; gerçek tarihleri girersen karşılaştırma netleşir.)"
     uyari = []
     if n >= 2 and v < k["min"] - 0.03:
         metin += " Bu yıl geçmiş sezonların hepsinden geride."
-        if n >= 3 and g >= 30 and v < k["min"] - 0.05:
+        if k.get("n_girilen", 0) >= 3 and g >= 30 and v < k["min"] - 0.05:  # sadece gerçek ekim tarihleriyle
             uyari.append({"anahtar": "gecmis_geride", "seviye": "saglik", "tekrar": 14,
                           "metin": f"Geçmiş {n} sezonun hepsinden geride: ekimden {g} gün sonra NDVI {v:.2f}, "
                                    f"geçmişte {k['min']:.2f}–{k['max']:.2f}."})
