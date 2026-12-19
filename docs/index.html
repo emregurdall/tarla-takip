@@ -189,25 +189,54 @@ const GH = {
     return res.status===204 ? null : res.json();
   },
   async dal(){ if(!this._dal) this._dal=(await this.api('')).default_branch||'main'; return this._dal },
-  async oku(yol){ const d=await this.api(`/contents/${yol}?ref=${await this.dal()}`); return {veri:JSON.parse(b64coz(d.content)), sha:d.sha} },
-  async degistir(yol, fn, mesaj){
-    for(let i=0;i<3;i++){
+  // GitHub, yazmadan hemen sonra birkaç saniye eski sürümü döndürebiliyor: önbellek kırıcı + son yazdığımızı hatırla
+  _son: {},
+  async oku(yol){
+    const d=await this.api(`/contents/${yol}?ref=${await this.dal()}&_=${Date.now()}`);
+    const sonuc={veri:JSON.parse(b64coz(d.content)), sha:d.sha};
+    const y=this._son[yol];
+    if(y && y.sha!==sonuc.sha && Date.now()-y.zaman<3*60e3 && y.onceki.includes(sonuc.sha)) return {veri:structuredClone(y.veri), sha:y.sha};
+    return sonuc;
+  },
+  async ham(yol){ // büyük dosyalar (veri.json) için, Pages'i beklemeden
+    const {owner, repo:r}=repo();
+    const res=await fetch(`https://api.github.com/repos/${owner}/${r}/contents/${yol}?ref=${await this.dal()}&_=${Date.now()}`, {cache:'no-store', headers:{Accept:'application/vnd.github.raw+json', Authorization:'Bearer '+this.token}});
+    if(!res.ok){ const e=new Error(res.statusText); e.status=res.status; throw e }
+    return res.json();
+  },
+  _kuyruk: Promise.resolve(),
+  degistir(yol, fn, mesaj){ // kayıtlar sırayla gider, biri bitmeden diğeri başlamaz
+    const is=this._kuyruk.then(()=>this._degistir(yol, fn, mesaj));
+    this._kuyruk=is.catch(()=>{});
+    return is;
+  },
+  async _degistir(yol, fn, mesaj){
+    const bekle=[0, 1500, 3000, 6000, 10000];
+    let son;
+    for(let i=0;i<bekle.length;i++){
+      if(bekle[i]) await new Promise(r=>setTimeout(r, bekle[i]));
       let mevcut=null, sha;
       try{ ({veri:mevcut, sha} = await this.oku(yol)) }catch(e){ if(e.status!==404) throw e }
-      const yeni = fn(mevcut);
+      const yeni = fn(structuredClone(mevcut));
       try{
-        await this.api(`/contents/${yol}`, {method:'PUT', body:JSON.stringify({message:mesaj, content:b64yap(JSON.stringify(yeni,null,1)+'\n'), sha, branch:await this.dal()})});
+        const r = await this.api(`/contents/${yol}`, {method:'PUT', body:JSON.stringify({message:mesaj, content:b64yap(JSON.stringify(yeni,null,1)+'\n'), sha, branch:await this.dal()})});
+        const y=this._son[yol];
+        this._son[yol]={sha:r.content.sha, veri:structuredClone(yeni), zaman:Date.now(), onceki:[...(y?.onceki||[]), ...(sha?[sha]:[]), ...(y?[y.sha]:[])].slice(-20)};
         S.kayitZamani = Date.now(); izle();
         return yeni;
-      }catch(e){ if((e.status===409 || e.status===422) && i<2) continue; throw e }
+      }catch(e){ son=e; if(e.status===409 || e.status===422) continue; throw e }
     }
+    throw son;
   },
   async calistir(){ await this.api('/actions/workflows/guncelle.yml/dispatches', {method:'POST', body:JSON.stringify({ref:await this.dal()})}) }
 };
 function hataMetni(e){
   if(e.status===401) return 'GitHub anahtarı geçersiz ya da süresi dolmuş. Ayarlar\'dan yenisini gir.';
+  if(e.status===403 && /rate limit/i.test(e.message)) return 'GitHub kısa süreli istek sınırına takıldı. Bir dakika sonra tekrar dene.';
   if(e.status===403 || e.status===404) return 'GitHub anahtarının bu depoya yazma izni yok. Ayarlar\'a bak.';
-  return 'Kaydedilemedi: ' + e.message;
+  if(e.status===409 || e.status===422) return 'GitHub dosyayı o anda güncelliyordu, kayıt yapılamadı. Birkaç saniye sonra tekrar Kaydet\'e bas.';
+  if(!e.status) return 'Bağlantı hatası: internet bağlantını kontrol edip tekrar dene.';
+  return `Kaydedilemedi (${e.status}): ${e.message}`;
 }
 function yetki(){
   if(GH.token && repo().owner) return true;
@@ -238,17 +267,17 @@ async function getir(yol){const r=await fetch(yol+'?t='+Date.now(), {cache:'no-s
 async function yukle(){
   const tk = !!GH.token;
   const [v, fc, sul, tg, sz] = await Promise.allSettled([
-    getir('sonuc/veri.json'),
+    tk ? GH.ham('docs/sonuc/veri.json').catch(()=>getir('sonuc/veri.json')) : getir('sonuc/veri.json'),
     tk ? GH.oku('docs/veri/alanlar.geojson').then(x=>x.veri) : getir('veri/alanlar.geojson'),
     tk ? GH.oku('docs/veri/sulamalar.json').then(x=>x.veri) : getir('veri/sulamalar.json'),
-    getir('sonuc/tg_sulamalar.json'),
+    tk ? GH.ham('docs/sonuc/tg_sulamalar.json').catch(()=>getir('sonuc/tg_sulamalar.json')) : getir('sonuc/tg_sulamalar.json'),
     tk ? GH.oku('docs/veri/sezonlar.json').then(x=>x.veri).catch(()=>({})) : getir('veri/sezonlar.json').catch(()=>({}))]);
   S.veri = v.status==='fulfilled' ? v.value : null;
   if(fc.status==='fulfilled' && fc.value) S.fc = fc.value;
   else if(tk){ try{S.fc=await getir('veri/alanlar.geojson')}catch{} if(fc.reason?.status===401) bildir(hataMetni(fc.reason), 8000) }
   if(sul.status==='fulfilled' && Array.isArray(sul.value)) S.sulamalar = sul.value;
   if(tg.status==='fulfilled' && Array.isArray(tg.value)) S.tg = tg.value;
-  if(sz.status==='fulfilled' && sz.value && typeof sz.value==='object') S.sezonDuz = sz.value;
+  if(sz.status==='fulfilled' && sz.value && typeof sz.value==='object'){ S.sezonDuz = sz.value; S.sezonDuzVar = true }
   S.yuklendi = Date.now();
   const v2=S.veri;
   $('#meta').textContent = v2 ? `Güncelleme ${uzun(v2.guncelleme.slice(0,10))} ${v2.guncelleme.slice(11,16)}` + (v2.son_goruntu?` · son uydu geçişi ${kisa(v2.son_goruntu)}`:'') + (v2.telegram?' · Telegram bağlı':'') : 'Henüz hesaplama yapılmadı';
@@ -431,8 +460,18 @@ function grafikIsil(t){
 }
 const TUR = {kis:'Kış tahılı', yaz:'Yaz ürünü', diger:'Diğer'};
 const SEZ_URUN = {bugday:'Buğday', arpa:'Arpa', misir:'Mısır', diger:'Diğer', yok:'Sezon yok / hatalı'};
+function sezonDuz(t, x){ // senin girdiğin son bilgi (sezonlar.json), hesaplama sonucundan önce gelir
+  const d=S.sezonDuz?.[t.id]||{};
+  if(d[x.id]) return d[x.id];
+  const z=Date.parse(x.zirve);
+  return Object.values(d).find(v=>v.zirve && Math.abs(Date.parse(v.zirve)-z)<=45*864e5) || null;
+}
+function sezonlarGuncel(t){
+  if(!S.sezonDuzVar) return t.s?.sezonlar||[];
+  return (t.s?.sezonlar||[]).map(x=>{ const d=sezonDuz(t, x); return {...x, urun:d?.urun||null, ekim:d?.ekim||null} });
+}
 function gecmisBolumu(t){
-  const s=t.s, sz=s?.sezonlar||[], gd=s?.gecmis_durum, k=s?.gecmis_kars;
+  const s=t.s, sz=sezonlarGuncel(t), gd=s?.gecmis_durum, k=s?.gecmis_kars;
   let durum='';
   if(gd){ const top=gd.son_yil-gd.ilk_yil+1, bitti=gd.yillar.length;
     durum = bitti<top ? `<p class="alt">Geçmiş yıllar işleniyor: ${gd.ilk_yil}–${gd.son_yil} arası ${top} yılın ${bitti} tanesi tamam. Birkaç çalışmada tamamlanır.</p>` : `<p class="alt">${gd.ilk_yil}–${gd.son_yil} arası Sentinel-2 arşivi işlendi; ${sz.length} sezon bulundu.</p>`; }
@@ -467,7 +506,7 @@ function grafikGecmis(t){
   el.innerHTML=s;
 }
 function sezonFormu(t, id){
-  const x=(t.s?.sezonlar||[]).find(z=>z.id===id); if(!x) return;
+  const x=sezonlarGuncel(t).find(z=>z.id===id); if(!x) return;
   pencere(`<h2>Sezon: ${esc(x.zirve.slice(0,4))} ${AY[+x.zirve.slice(5,7)-1]}</h2>
     <p>Uydu tespiti: ${esc(TUR[x.tur])}, çıkış ${uzun(x.cikis)}, en yüksek yeşillik ${uzun(x.zirve)} (NDVI ${x.zirve_ndvi.toFixed(2)})${x.bitis?`, sezon sonu ~${uzun(x.bitis)}`:''}.</p>
     <label>Ürün<select name="urun"><option value="">Bilmiyorum / tespit doğru</option>${Object.entries(SEZ_URUN).map(([k,v])=>`<option value="${k}" ${x.urun===k?'selected':''}>${v}</option>`).join('')}</select></label>
@@ -476,10 +515,11 @@ function sezonFormu(t, id){
     <div class="btns"><button value="iptal" formnovalidate>Vazgeç</button><button class="ana-btn" value="tamam">Kaydet</button></div>`,
   async fd=>{
     const kayit={urun:fd.get('urun')||null, ekim:fd.get('ekim')||null, zirve:x.zirve};
+    S.sezonDuzVar = true;
     S.sezonDuz = await GH.degistir('docs/veri/sezonlar.json', d=>{ d=(d&&typeof d==='object')?d:{}; d[t.id]=d[t.id]||{};
       if(!kayit.urun && !kayit.ekim) delete d[t.id][x.id]; else d[t.id][x.id]=kayit; return d }, `${t.ad}: ${x.id} sezon bilgisi`);
-    x.urun=kayit.urun; x.ekim=kayit.ekim; ciz();
-    bildir('Kaydedildi. Karşılaştırma birkaç dakika içinde yenilenir.');
+    ciz();
+    bildir('Kaydedildi. Tablo güncellendi; karşılaştırma grafiği birkaç dakika içinde yenilenir.', 6000);
   });
 }
 // ---------- grafikler ----------
