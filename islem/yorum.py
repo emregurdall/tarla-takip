@@ -310,6 +310,9 @@ def gecmis_yorum(k, bugun):
             return ["Bu ürün için karşılaştırılabilir geçmiş sezon bulunamadı (ya da geçmiş yıllar henüz işleniyor)."], []
         return [], []
     g, v, n = k["gun"], k["deger"], k["n"]
+    if g < 21:
+        return [f"Ekimden sonraki {g}. gün: bitki henüz çıkış döneminde, ölçülen çoğunlukla toprak. "
+                "Geçmiş yıllarla karşılaştırma ekimden 3 hafta sonra anlamlı olur."], []
     metin = (f"Ekimden sonraki {g}. günde bu yıl NDVI {v:.2f}; geçmiş {n} sezonda aynı gün ortalama "
              f"{k['ort']:.2f} ({k['min']:.2f}–{k['max']:.2f}).")
     if k.get("n_girilen", 0) < n:

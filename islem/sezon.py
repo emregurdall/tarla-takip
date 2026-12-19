@@ -206,9 +206,11 @@ def karsilastir(ozellik, sezonlar, duz, seri, gozlem_liste, bugun):
     grup = URUN_GRUP[urun]
     ekim_g = dt.date.fromisoformat(ekim)
     uzunluk = 260 if grup == "kis" else 170
-    # aynı ürün; ürünü girilmemiş sezonlarda aynı tür (kış tahılı / yaz ürünü)
+    # aynı grup: buğday ve arpa birlikte (ilk aylarda benzer gelişir), mısır kendi başına;
+    # ürünü girilmemiş sezonlarda aynı tür (kış tahılı / yaz ürünü), görüntüsü yeterliyse
     gecen = [s for s in sezonlar if s.get("urun") != "yok"
-             and (s["urun"] == urun or (not s["urun"] and s["tur"] == grup and s["guven"] == "iyi"))]
+             and ((s["urun"] and URUN_GRUP.get(s["urun"]) == grup)
+                  or (not s["urun"] and s["tur"] == grup and s["guven"] == "iyi"))]
     xs = np.array([g for g, _ in seri])
     ys = np.array([v for _, v in seri])
     egriler = []
@@ -217,7 +219,9 @@ def karsilastir(ozellik, sezonlar, duz, seri, gozlem_liste, bugun):
         m = (xs >= e) & (xs <= e + uzunluk)
         if m.sum() < 5:
             continue
-        egriler.append({"etiket": f"{s['zirve'][:4]} ({'ekim girildi' if s['ekim'] else 'tahmini ekim'})", "girilen": bool(s["ekim"]),
+        ad = {"bugday": "buğday", "arpa": "arpa", "misir": "mısır"}.get(s["urun"] or "", "")
+        egriler.append({"etiket": f"{s['zirve'][:4]} {ad} ({'ekim girildi' if s['ekim'] else 'tahmini ekim'})".replace("  ", " "),
+                        "girilen": bool(s["ekim"]),
                         "yil": int(s["zirve"][:4]), "nokta": [[int(g - e), round(float(v), 3)] for g, v in zip(xs[m], ys[m])]})
     bu = [[(dt.date.fromisoformat(o["t"]) - ekim_g).days, o["ndvi"]] for o in gozlem_liste
           if o.get("ndvi") is not None and o["t"] >= ekim]
