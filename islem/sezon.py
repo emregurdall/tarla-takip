@@ -184,12 +184,20 @@ def bul(gecmis_liste, gozlem_liste, bugun):
     return sezonlar, s
 
 
-def _duzeltme(sez, duz):
+def _duzeltme(sez, duz, idler):
+    """Kullanıcı kaydı: önce sezon kimliğiyle; yoksa (sezon kimliği kaydıysa ya da kayıt hiçbir sezona
+    bağlanamamışsa) en yakın zirve tarihiyle — yalnızca başka bir sezona ait olmayan ve türü uyan kayıtlar."""
     if sez["id"] in duz:
         return duz[sez["id"]]
     z = dt.date.fromisoformat(sez["zirve"])
-    for d in duz.values():
-        if d.get("zirve") and abs((dt.date.fromisoformat(d["zirve"]) - z).days) <= 45:
+    for k, d in duz.items():
+        if k in idler or not d.get("zirve"):
+            continue
+        grup = URUN_GRUP.get(d.get("urun") or "")
+        if grup and sez["tur"] not in (grup, "diger"):
+            continue
+        sinir = 20 if k.startswith("e") else 45
+        if abs((dt.date.fromisoformat(d["zirve"]) - z).days) <= sinir:
             return d
     return {}
 
@@ -197,8 +205,9 @@ def _duzeltme(sez, duz):
 def karsilastir(ozellik, sezonlar, duz, seri, gozlem_liste, bugun):
     """Bu sezonu geçmiş sezonlarla ekimden sonraki gün sayısına göre hizalayıp karşılaştırır."""
     urun, ekim = ozellik.get("urun"), ozellik.get("ekim")
+    idler = {s["id"] for s in sezonlar}
     for sz in sezonlar:  # kullanıcı düzeltmelerini sezonlara işle
-        d = _duzeltme(sz, duz)
+        d = _duzeltme(sz, duz, idler)
         sz["urun"] = d.get("urun") or None
         sz["ekim"] = d.get("ekim") or None
     if urun not in URUN_GRUP or not ekim:

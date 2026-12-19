@@ -463,8 +463,11 @@ const SEZ_URUN = {bugday:'Buğday', arpa:'Arpa', misir:'Mısır', yonca:'Yonca',
 function sezonDuz(t, x){ // senin girdiğin son bilgi (sezonlar.json), hesaplama sonucundan önce gelir
   const d=S.sezonDuz?.[t.id]||{};
   if(d[x.id]) return d[x.id];
-  const z=Date.parse(x.zirve);
-  return Object.values(d).find(v=>v.zirve && Math.abs(Date.parse(v.zirve)-z)<=45*864e5) || null;
+  const z=Date.parse(x.zirve), idler=new Set((t.s?.sezonlar||[]).map(s=>s.id)), GRUP={bugday:'kis',arpa:'kis',misir:'yaz'};
+  const k=Object.keys(d).find(k=>{ const v=d[k]; if(idler.has(k) || !v.zirve) return false;
+    const g=GRUP[v.urun]; if(g && x.tur!==g && x.tur!=='diger') return false;
+    return Math.abs(Date.parse(v.zirve)-z) <= (k.startsWith('e')?20:45)*864e5 });
+  return k ? d[k] : null;
 }
 function sezonlarGuncel(t){
   if(!S.sezonDuzVar) return t.s?.sezonlar||[];
