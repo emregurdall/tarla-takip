@@ -86,6 +86,11 @@ main{display:grid;grid-template-columns:minmax(0,1fr) 440px;height:calc(100dvh -
 .kanit th{text-align:left;font-weight:600;color:var(--soluk);padding:4px 6px}
 .kanit td{vertical-align:top;padding:6px;border-top:1px solid var(--cizgi)}
 .kanit small{display:block;color:var(--soluk)}.kanit .kad{font-weight:600}
+.scroll{overflow-x:auto}
+.sezon{width:100%;border-collapse:collapse;font-size:14px}.sezon th{text-align:left;color:var(--soluk);font-weight:600;padding:4px 6px}
+.sezon td{padding:6px;border-top:1px solid var(--cizgi);vertical-align:top}.sezon td small{display:block;color:var(--soluk);font-size:13px}
+.sezon td:first-child,.sezon td:nth-child(3){white-space:nowrap}.sezon td:last-child{text-align:right}.sezon button{min-height:36px;padding:0 10px;font-size:14px}
+.sezon tr.iptal td{opacity:.5;text-decoration:line-through}.sezon tr.iptal td:last-child{text-decoration:none;opacity:1}
 .nokta{display:inline-block;width:10px;height:10px;border-radius:50%;background:var(--n);margin-right:6px}
 .kanit thead{display:none}.kanit tr{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:0 10px;border-top:1px solid var(--cizgi);padding:8px 0}
 .kanit td{border:0;padding:1px 0}.kanit td:nth-child(1),.kanit td:nth-child(2){grid-column:1/-1}.kanit td:nth-child(3){color:var(--soluk)}.kanit td:nth-child(4){text-align:right}
@@ -162,7 +167,7 @@ const gunFark = (a,b) => Math.round((Date.parse(b)-Date.parse(a))/864e5);
 const b64yap = s => {const b=new TextEncoder().encode(s); let t=''; for(let i=0;i<b.length;i+=0x8000) t+=String.fromCharCode(...b.subarray(i,i+0x8000)); return btoa(t)};
 const b64coz = s => new TextDecoder().decode(Uint8Array.from(atob(s.replace(/\s/g,'')), c=>c.charCodeAt(0)));
 
-const S = {veri:null, fc:{type:'FeatureCollection',features:[]}, sulamalar:[], tg:[], secili:null, katman: ls.get('katman')||'ndvi', tarih:null, katmanlar:{}, cizim:null, yuklendi:0};
+const S = {veri:null, fc:{type:'FeatureCollection',features:[]}, sulamalar:[], tg:[], sezonDuz:{}, secili:null, katman: ls.get('katman')||'ndvi', tarih:null, katmanlar:{}, cizim:null, yuklendi:0};
 
 function bildir(m, sure=4500){const b=$('#bildirim'); b.textContent=m; b.style.display='block'; clearTimeout(bildir.t); bildir.t=setTimeout(()=>b.style.display='none', sure)}
 
@@ -232,16 +237,18 @@ function izle(){
 async function getir(yol){const r=await fetch(yol+'?t='+Date.now(), {cache:'no-store'}); if(!r.ok) throw new Error(r.status); return r.json()}
 async function yukle(){
   const tk = !!GH.token;
-  const [v, fc, sul, tg] = await Promise.allSettled([
+  const [v, fc, sul, tg, sz] = await Promise.allSettled([
     getir('sonuc/veri.json'),
     tk ? GH.oku('docs/veri/alanlar.geojson').then(x=>x.veri) : getir('veri/alanlar.geojson'),
     tk ? GH.oku('docs/veri/sulamalar.json').then(x=>x.veri) : getir('veri/sulamalar.json'),
-    getir('sonuc/tg_sulamalar.json')]);
+    getir('sonuc/tg_sulamalar.json'),
+    tk ? GH.oku('docs/veri/sezonlar.json').then(x=>x.veri).catch(()=>({})) : getir('veri/sezonlar.json').catch(()=>({}))]);
   S.veri = v.status==='fulfilled' ? v.value : null;
   if(fc.status==='fulfilled' && fc.value) S.fc = fc.value;
   else if(tk){ try{S.fc=await getir('veri/alanlar.geojson')}catch{} if(fc.reason?.status===401) bildir(hataMetni(fc.reason), 8000) }
   if(sul.status==='fulfilled' && Array.isArray(sul.value)) S.sulamalar = sul.value;
   if(tg.status==='fulfilled' && Array.isArray(tg.value)) S.tg = tg.value;
+  if(sz.status==='fulfilled' && sz.value && typeof sz.value==='object') S.sezonDuz = sz.value;
   S.yuklendi = Date.now();
   const v2=S.veri;
   $('#meta').textContent = v2 ? `Güncelleme ${uzun(v2.guncelleme.slice(0,10))} ${v2.guncelleme.slice(11,16)}` + (v2.son_goruntu?` · son uydu geçişi ${kisa(v2.son_goruntu)}`:'') + (v2.telegram?' · Telegram bağlı':'') : 'Henüz hesaplama yapılmadı';
@@ -379,12 +386,15 @@ function detay(){
     <p class="alt">Son 7 gün: ${su.et_7} mm tüketim, ${su.yagis_7} mm yağış. Kesik çizgi hava tahminine göre önümüzdeki 7 gün. Bitki katsayısı ${su.kc} (${su.kc_k==='uydu'?'uydudan':'ürün tablosundan'}).</p>`
     :'<p class="alt">Ürün, ekim tarihi ve sezon bilgisi olunca hesaplanır.</p>'}
 
+    <h3>Geçmiş yıllar</h3>
+    ${gecmisBolumu(t)}
+
     <h3>Sulamalar</h3>
     <ul class="sulist">${sul.length?sul.slice(0,12).map(x=>`<li><span>${uzun(x.t)} <small>${x.mm?x.mm+' mm':'varsayılan'}${x.tg?' · Telegram':''}</small></span>${x.tg?'':`<button type="button" data-sulsil="${x.i}" aria-label="Kaydı sil">Sil</button>`}</li>`).join(''):'<li><small>Bu tarla için kayıt yok. Su hesabının doğru olması için her sulamayı kaydet.</small></li>'}</ul>
     <button class="ana-btn" data-sulekle>+ Sulama kaydet</button>
 
     <div class="islemler"><button data-bilgi>Bilgileri düzenle</button><button data-sinir>Sınırı düzenle</button><button class="tehlike" data-sil>Tarlayı sil</button></div>`;
-  grafikIndeks(t); grafikIsil(t); if(su.gunler) grafikSu(su);
+  grafikIndeks(t); grafikIsil(t); grafikGecmis(t); if(su.gunler) grafikSu(su);
 }
 
 const KARAR = {basladi:['acil','Susuzluk başladı'], olasi:['yakin','Susuzluk belirtisi var'], yaklasiyor:['izle','Susuzluk yaklaşıyor'], yok:['iyi','Susuzluk belirtisi yok']};
@@ -418,6 +428,59 @@ function grafikIsil(t){
     s+=`<circle cx="${x}" cy="${Y(o.tvdi)}" r="5" fill="${zayif?'#fff':'#d6604d'}" stroke="#d6604d" stroke-width="1.5" ${o.sinir?`data-tarih="${o.t}" data-isil="1" style="cursor:pointer"`:''}><title>${uzun(o.t)}: TVDI ${o.tvdi.toFixed(2)}, yüzey ${o.lst} °C${o.hava!=null?`, hava ${o.hava} °C`:''}, NDVI ${o.ndvi.toFixed(2)}${zayif?' (güvenilmez: yeşillik az ya da kontrast düşük)':''}</title></circle>`;
   }
   el.innerHTML=s;
+}
+const TUR = {kis:'Kış tahılı', yaz:'Yaz ürünü', diger:'Diğer'};
+const SEZ_URUN = {bugday:'Buğday', arpa:'Arpa', misir:'Mısır', diger:'Diğer', yok:'Sezon yok / hatalı'};
+function gecmisBolumu(t){
+  const s=t.s, sz=s?.sezonlar||[], gd=s?.gecmis_durum, k=s?.gecmis_kars;
+  let durum='';
+  if(gd){ const top=gd.son_yil-gd.ilk_yil+1, bitti=gd.yillar.length;
+    durum = bitti<top ? `<p class="alt">Geçmiş yıllar işleniyor: ${gd.ilk_yil}–${gd.son_yil} arası ${top} yılın ${bitti} tanesi tamam. Birkaç çalışmada tamamlanır.</p>` : `<p class="alt">${gd.ilk_yil}–${gd.son_yil} arası Sentinel-2 arşivi işlendi; ${sz.length} sezon bulundu.</p>`; }
+  const ozet = k?.n ? `<p>${esc((s.yorum||[]).find(y=>y.startsWith('Ekimden sonraki'))||'')}</p>` : '';
+  const grafik = k?.egriler?.length ? `<svg class="gr" id="g4" height="220" role="img" aria-label="Bu yıl ile geçmiş sezonların ekimden sonraki NDVI eğrileri"></svg>
+    <div class="isaret"><span style="--r:#1a9850">Bu yıl</span><span style="--r:#9aa39d">Geçmiş sezonlar (aynı ürün)</span><span style="--r:#555">Geçmiş ortalaması</span></div>` : (t.p.urun&&t.p.ekim ? '' : '<p class="alt">Karşılaştırma için bu sezonun ürününü ve ekim tarihini gir.</p>');
+  const tablo = sz.length ? `<div class="scroll"><table class="sezon"><thead><tr><th>Sezon</th><th>Tespit</th><th>Ekim</th><th></th></tr></thead><tbody>${sz.slice().reverse().map(x=>`<tr class="${x.urun==='yok'?'iptal':''}">
+      <td>${esc(x.zirve.slice(0,4))} ${AY[+x.zirve.slice(5,7)-1]}</td>
+      <td>${x.urun?`<b>${esc(SEZ_URUN[x.urun])}</b>`:esc(TUR[x.tur])}<small>çıkış ${uzun(x.cikis).slice(0,5)} · en yüksek NDVI ${x.zirve_ndvi.toFixed(2)}${x.guven==='düşük'?' · az görüntü':''}</small></td>
+      <td>${x.ekim?`<b>${uzun(x.ekim)}</b>`:`~${uzun(x.tahmini_ekim)}`}</td>
+      <td><button type="button" data-sezon="${esc(x.id)}">Düzenle</button></td></tr>`).join('')}</tbody></table></div>
+      <p class="alt">Kalın yazılanlar senin girdiğin bilgiler. "~" işaretli ekim tarihleri çıkış gününden tahmin edildi (çıkıştan 14 gün önce, mısırda 12). Bildiğin tarihleri girersen karşılaştırma daha doğru olur.</p>` : '';
+  return durum + ozet + grafik + tablo;
+}
+function grafikGecmis(t){
+  const el=$('#g4'); if(!el) return;
+  const k=t.s.gecmis_kars, W=el.clientWidth||400, H=220, ml=34, mr=8, mt=8, mb=22;
+  const tum=[...k.egriler.flatMap(e=>e.nokta), ...k.bu_yil];
+  const gmax=Math.max(60, ...tum.map(p=>p[0]));
+  const X=g=>ml+g/gmax*(W-ml-mr), Y=v=>mt+(1-v)*(H-mt-mb);
+  let s='';
+  for(const v of [0,0.2,0.4,0.6,0.8,1]) s+=`<line x1="${ml}" x2="${W-mr}" y1="${Y(v)}" y2="${Y(v)}" stroke="currentColor" opacity="${v?0.08:0.25}"/><text x="2" y="${Y(v)+4}">${v.toFixed(1)}</text>`;
+  const adim = gmax>150 ? 60 : 30;
+  for(let g=0; g<=gmax; g+=adim) s+=`<text x="${X(g)-4}" y="${H-6}">${g}</text>`;
+  s+=`<text x="${W-mr-112}" y="${mt+12}">ekimden sonraki gün →</text>`;
+  const yol=pts=>pts.map((p,i)=>`${i?'L':'M'}${X(p[0]).toFixed(1)},${Y(p[1]).toFixed(1)}`).join('');
+  for(const e of k.egriler) s+=`<path d="${yol(e.nokta)}" fill="none" stroke="#9aa39d" stroke-width="1.2" opacity=".8"><title>${esc(e.etiket)}</title></path>`;
+  const ort=[]; for(let g=0; g<=gmax; g+=5){ const v=k.egriler.map(e=>{const n=e.nokta; for(let i=1;i<n.length;i++) if(n[i-1][0]<=g&&g<=n[i][0]&&n[i][0]-n[i-1][0]<=25) return n[i-1][1]+(n[i][1]-n[i-1][1])*(g-n[i-1][0])/Math.max(1,n[i][0]-n[i-1][0]); return null}).filter(x=>x!=null); if(v.length>=2) ort.push([g, v.reduce((a,b)=>a+b,0)/v.length]) }
+  if(ort.length>1) s+=`<path d="${yol(ort)}" fill="none" stroke="#555" stroke-width="2" stroke-dasharray="5 4"/>`;
+  if(k.bu_yil.length){ s+=`<path d="${yol(k.bu_yil)}" fill="none" stroke="#1a9850" stroke-width="3"/>`;
+    for(const p of k.bu_yil) s+=`<circle cx="${X(p[0])}" cy="${Y(p[1])}" r="3.5" fill="#1a9850"><title>${p[0]}. gün: NDVI ${p[1].toFixed(2)}</title></circle>` }
+  el.innerHTML=s;
+}
+function sezonFormu(t, id){
+  const x=(t.s?.sezonlar||[]).find(z=>z.id===id); if(!x) return;
+  pencere(`<h2>Sezon: ${esc(x.zirve.slice(0,4))} ${AY[+x.zirve.slice(5,7)-1]}</h2>
+    <p>Uydu tespiti: ${esc(TUR[x.tur])}, çıkış ${uzun(x.cikis)}, en yüksek yeşillik ${uzun(x.zirve)} (NDVI ${x.zirve_ndvi.toFixed(2)})${x.bitis?`, sezon sonu ~${uzun(x.bitis)}`:''}.</p>
+    <label>Ürün<select name="urun"><option value="">Bilmiyorum / tespit doğru</option>${Object.entries(SEZ_URUN).map(([k,v])=>`<option value="${k}" ${x.urun===k?'selected':''}>${v}</option>`).join('')}</select></label>
+    <label>Ekim tarihi (biliyorsan)<input type="date" name="ekim" value="${esc(x.ekim||'')}"></label>
+    <p class="alt">"Sezon yok / hatalı" seçersen bu sezon karşılaştırmalara katılmaz (örneğin yabani ot ya da nadas).</p>
+    <div class="btns"><button value="iptal" formnovalidate>Vazgeç</button><button class="ana-btn" value="tamam">Kaydet</button></div>`,
+  async fd=>{
+    const kayit={urun:fd.get('urun')||null, ekim:fd.get('ekim')||null, zirve:x.zirve};
+    S.sezonDuz = await GH.degistir('docs/veri/sezonlar.json', d=>{ d=(d&&typeof d==='object')?d:{}; d[t.id]=d[t.id]||{};
+      if(!kayit.urun && !kayit.ekim) delete d[t.id][x.id]; else d[t.id][x.id]=kayit; return d }, `${t.ad}: ${x.id} sezon bilgisi`);
+    x.urun=kayit.urun; x.ekim=kayit.ekim; ciz();
+    bildir('Kaydedildi. Karşılaştırma birkaç dakika içinde yenilenir.');
+  });
 }
 // ---------- grafikler ----------
 function eksen(x0,x1,W,H,ml,mr,mb,ust){
@@ -611,7 +674,7 @@ function sec_(id){ S.secili=id; S.tarih=null; history.replaceState(null,'',id?'#
   if(id && innerWidth<=880) $('#panel').scrollIntoView({behavior:'smooth'});
   if(id){ const k=S.katmanlar[id]; if(k) harita.fitBounds(k.getBounds(), {padding:[30,30], maxZoom:17}) } }
 $('#panel').addEventListener('click', e=>{
-  const el=e.target.closest('[data-sec],[data-geri],[data-katman],[data-tarih],[data-sulekle],[data-sulsil],[data-bilgi],[data-sinir],[data-sil]'); if(!el) return;
+  const el=e.target.closest('[data-sec],[data-geri],[data-katman],[data-tarih],[data-sulekle],[data-sulsil],[data-bilgi],[data-sinir],[data-sil],[data-sezon]'); if(!el) return;
   const t=tarlalar().find(x=>x.id===S.secili);
   if(el.dataset.sec!=null) sec_(el.dataset.sec);
   else if(el.dataset.geri!=null) sec_(null);
@@ -620,6 +683,7 @@ $('#panel').addEventListener('click', e=>{
   else if(el.dataset.sulekle!=null){ if(yetki()) sulamaFormu(t) }
   else if(el.dataset.bilgi!=null){ if(yetki()) bilgiFormu(t) }
   else if(el.dataset.sinir!=null) sinirDuzenle(t);
+  else if(el.dataset.sezon!=null){ if(yetki()) sezonFormu(t, el.dataset.sezon) }
   else if(el.dataset.sil!=null){ if(yetki()) silFormu(t) }
   else if(el.dataset.sulsil!=null && yetki()){
     const i=+el.dataset.sulsil, k=S.sulamalar[i];
@@ -634,7 +698,7 @@ harita.on('locationerror', ()=>bildir('Konum alınamadı. Tarayıcıda konum izn
 harita.on('locationfound', e=>L.circleMarker(e.latlng, {radius:7, color:'#fff', weight:3, fillColor:'#2b7bba', fillOpacity:1}).addTo(harita));
 addEventListener('hashchange', ()=>{ const id=decodeURIComponent(location.hash.slice(1)); if(id!==(S.secili||'')) { S.secili=id||null; S.tarih=null; ciz() } });
 document.addEventListener('visibilitychange', ()=>{ if(!document.hidden && Date.now()-S.yuklendi>10*60e3) yukle() });
-const yeniden=new ResizeObserver(()=>{ const t=tarlalar().find(x=>x.id===S.secili); if(t){ grafikIndeks(t); grafikIsil(t); t.s?.su?.gunler && grafikSu(t.s.su) } });
+const yeniden=new ResizeObserver(()=>{ const t=tarlalar().find(x=>x.id===S.secili); if(t){ grafikIndeks(t); grafikIsil(t); grafikGecmis(t); t.s?.su?.gunler && grafikSu(t.s.su) } });
 yeniden.observe($('#panel'));
 
 S.secili = decodeURIComponent(location.hash.slice(1)) || null;

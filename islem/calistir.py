@@ -15,7 +15,7 @@ from zoneinfo import ZoneInfo
 import numpy as np
 from shapely.geometry import shape
 
-from . import hava, landsat, su, telegram, uydu, yorum
+from . import hava, landsat, sezon, su, telegram, uydu, yorum
 from .ayarlar import GERIYE_GUN, SAKLANAN_RESIM, SULAMA_ADI, URUNLER
 
 logging.basicConfig(level=logging.INFO, format="%(asctime)s %(name)s: %(message)s", stream=sys.stdout)
@@ -99,6 +99,8 @@ def main():
     gozlem = oku(os.path.join(SONUC, "gozlem.json"), {})
     onbellek = oku(os.path.join(SONUC, "hava_onbellek.json"), {})
     isil = oku(os.path.join(SONUC, "isil.json"), {})
+    gecmis = oku(os.path.join(SONUC, "gecmis.json"), {})
+    sezon_duz = oku(os.path.join(VERI, "sezonlar.json"), {})
     sulamalar = oku(os.path.join(VERI, "sulamalar.json"), [])
     tg_sulamalar = oku(os.path.join(SONUC, "tg_sulamalar.json"), [])
     token = os.environ.get("TELEGRAM_TOKEN", "").strip()
@@ -283,6 +285,13 @@ def main():
         except Exception as e:
             log.exception("Landsat araması başarısız: %s", e)
 
+    # ---------- 2c. Geçmiş yıllar (Sentinel-2 arşivi) ----------
+    if alanlar:
+        try:
+            sezon.ilerlet(alanlar, durum, gecmis, gozlem, bugun, butce_sn=max(60, 45 * 60 - (time.time() - baslama)))
+        except Exception as e:
+            log.exception("Geçmiş yıllar işlenemedi: %s", e)
+
     # ---------- 3. Hava ve su bilançosu ----------
     tum_sulama = [s for s in sulamalar + tg_sulamalar if s.get("alan") and s.get("t")]
     hava_veri, bilanco = {}, {}
@@ -340,6 +349,16 @@ def main():
             yorumlar.insert(0, f"{sz['baslik']}: {sz['ozet']}")
         yorumlar += sz_ek
         uyarilar += sz_uyari
+        try:
+            sezonlar, seri = sezon.bul(gecmis.get(a["id"], []), gozlem.get(a["id"], []), bugun)
+            kars = sezon.karsilastir(p, sezonlar, sezon_duz.get(a["id"], {}), seri, gozlem.get(a["id"], []), bugun)
+            gy, gu = yorum.gecmis_yorum(kars, bugun)
+            yorumlar += gy
+            uyarilar += gu
+        except Exception as e:
+            log.exception("Sezon karşılaştırma hatası (%s): %s", a["id"], e)
+            sezonlar, kars = [], None
+        gdu = durum.get("gecmis", {}).get(a["id"], {})
         for u in uyarilar:
             tum_uyari.append((a, u))
         cikti.append({
@@ -348,6 +367,10 @@ def main():
             "gozlem": gozlem.get(a["id"], []),
             "isil": isil.get(a["id"], []),
             "susuzluk": sz,
+            "sezonlar": sezonlar,
+            "gecmis_kars": kars,
+            "gecmis_durum": {"yillar": sorted(gdu.get("yillar", [])), "ilk_yil": sezon.BASLANGIC_YIL,
+                             "son_yil": int(gdu.get("bitis", bugun.isoformat())[:4])},
             "saglik": [u["metin"] for u in uyarilar if u["seviye"] in ("saglik", "hava")],
         })
 
@@ -434,6 +457,7 @@ def main():
     })
     yaz(os.path.join(SONUC, "gozlem.json"), gozlem)
     yaz(os.path.join(SONUC, "isil.json"), isil)
+    yaz(os.path.join(SONUC, "gecmis.json"), gecmis)
     yaz(os.path.join(SONUC, "hava_onbellek.json"), onbellek)
     yaz(os.path.join(SONUC, "tg_sulamalar.json"), tg_sulamalar, 1)
     yaz(os.path.join(SONUC, "durum.json"), durum, 1)

@@ -275,3 +275,60 @@ def isle_item(item, alanlar, resim_klasoru, onceki=None):
             for d in ds.values():
                 d.close()
     return sonuc
+
+
+def isle_gecmis(item, alanlar):
+    """Geçmiş yıllar için hafif işlem: sadece tarla ortalaması NDVI ve bulutsuz oranı (resim yok).
+
+    Döner: {alan_id: (tarih, temiz_oran, ndvi ya da None)}
+    """
+    epsg = _epsg(item)
+    crs = f"EPSG:{epsg}"
+    a = item["assets"]
+    tarih = item["properties"]["datetime"][:10]
+    sonuc = {}
+    with rasterio.Env(**GDAL_AYAR):
+        ds = {k: rasterio.open(a[k]["href"]) for k in ("red", "nir", "scl")}
+        olc = {k: _olcek(a[k], item) for k in ("red", "nir")}
+        try:
+            kb = ds["red"].bounds
+            for alan in alanlar:
+                poly = shape(transform_geom("EPSG:4326", crs, alan["geom"]))
+                x0, y0, x1, y1 = poly.bounds
+                x0, y0 = math.floor((x0 - 20) / 20) * 20, math.floor((y0 - 20) / 20) * 20
+                x1, y1 = math.ceil((x1 + 20) / 20) * 20, math.ceil((y1 + 20) / 20) * 20
+                if x1 <= kb.left or x0 >= kb.right or y1 <= kb.bottom or y0 >= kb.top:
+                    continue
+                W, H = int((x1 - x0) / 10), int((y1 - y0) / 10)
+                t10 = Affine(10, 0, x0, 0, -10, y1)
+                ham = {}
+                for k, d in ds.items():
+                    win = from_bounds(x0, y0, x1, y1, d.transform).round_offsets().round_lengths()
+                    arr = d.read(1, window=win, boundless=True, fill_value=0)
+                    if k == "scl":
+                        arr = np.repeat(np.repeat(arr, 2, 0), 2, 1)
+                    out = np.zeros((H, W), arr.dtype)
+                    out[: min(H, arr.shape[0]), : min(W, arr.shape[1])] = arr[:H, :W]
+                    ham[k] = out
+                ic = poly.buffer(-10)
+                if ic.is_empty or ic.area < 0.4 * poly.area:
+                    ic = poly
+                icinde = rasterize([(mapping(ic), 1)], out_shape=(H, W), transform=t10, fill=0, dtype="uint8").astype(bool)
+                n_ic = int(icinde.sum())
+                veri = (ham["red"] > 0) & (ham["nir"] > 0) & (ham["scl"] > 0)
+                if n_ic < 4 or (icinde & veri).sum() < 0.8 * n_ic:
+                    continue
+                g = icinde & veri & np.isin(ham["scl"], GECERLI_SCL)
+                oran = float(g.sum()) / n_ic
+                nd = None
+                if oran >= TEMIZ_ORAN:
+                    r = ham["red"][g].astype(np.float32) * olc["red"][0] + olc["red"][1]
+                    n = ham["nir"][g].astype(np.float32) * olc["nir"][0] + olc["nir"][1]
+                    with np.errstate(divide="ignore", invalid="ignore"):
+                        v = np.clip((n - r) / (n + r), -1, 1)
+                    nd = round(float(np.nanmean(v)), 3)
+                sonuc[alan["id"]] = (tarih, round(oran, 3), nd)
+        finally:
+            for d in ds.values():
+                d.close()
+    return sonuc

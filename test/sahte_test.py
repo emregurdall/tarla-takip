@@ -146,6 +146,35 @@ landsat.ara = lambda bbox, bas, bit, max_bulut=70: [i for i in ls_itemler if bas
 landsat.izin = lambda: "sahte=1"
 hava.saatlik_sicaklik = lambda lat, lon, z, onb: 28.0
 
+# ---- sahte geçmiş yıllar: her yıl buğday (Kas–Haz) + ikinci ürün mısır (Haz–Eki) ----
+from islem import sezon  # noqa: E402
+
+
+def sahte_ilerlet(alanlar, durum, gecmis, gozlem, bugun, butce_sn=0):
+    r = np.random.default_rng(5)
+    for a in alanlar:
+        seri, d = [], dt.date(2018, 1, 1)
+        while d < bugun - dt.timedelta(days=150):
+            v = 0.13
+            for y in range(2017, 2026):
+                eb, em = dt.date(y, 11, 15), dt.date(y + 1, 6, 25)
+                g = (d - eb).days
+                if 0 <= g < 215:
+                    v = 0.13 + 0.72 * min(1, max(0, (g - 12) / 140)) ** 1.2 if g < 150 else 0.85 - 0.65 * ((g - 150) / 60) ** 2
+                g = (d - em).days
+                if 0 <= g < 110:
+                    v = 0.13 + 0.75 * min(1, max(0, (g - 8) / 55)) if g < 63 else 0.88 - 0.7 * ((g - 63) / 47) ** 2
+            if r.random() < 0.4:
+                seri.append([d.isoformat(), round(v + r.normal(0, 0.02), 3)])
+            d += dt.timedelta(days=3)
+        gecmis[a["id"]] = seri
+        durum.setdefault("gecmis", {})[a["id"]] = {"hash": a["hash"], "bitis": (bugun - dt.timedelta(days=150)).isoformat(),
+                                                    "yillar": list(range(2018, bugun.year + 1))}
+    return True
+
+
+sezon.ilerlet = sahte_ilerlet
+
 srv = http.server.ThreadingHTTPServer(("localhost", 8765), functools.partial(
     http.server.SimpleHTTPRequestHandler, directory=CIKTI + "/karo"))
 srv.RequestHandlerClass.log_message = lambda *a: None
@@ -190,6 +219,7 @@ for a in v["alanlar"]:
         print("  -", y)
     print("  sağlık:", a["saglik"])
     print("  ısıl:", [(o["t"][5:], o.get("tvdi"), o.get("lst"), o.get("dT"), o.get("kontrast")) for o in a["isil"]])
+    print("  sezon:", len(a["sezonlar"]), [x["id"] + ":" + x["tur"] for x in a["sezonlar"]][-4:], {k: v for k, v in (a["gecmis_kars"] or {}).items() if k not in ("egriler", "bu_yil")})
     if a["susuzluk"]:
         print("  SUSUZLUK:", a["susuzluk"]["baslik"], "|", a["susuzluk"]["ozet"])
         for k in a["susuzluk"]["kanitlar"]:

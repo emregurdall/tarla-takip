@@ -301,3 +301,28 @@ def susuzluk(ozellik, su, gozlemler, isil, bugun):
         ek.append("Su hesabı sulama zamanı diyor ama ısıl görüntüde bitki serin. Son sulamayı kaydetmemiş olabilirsin "
                   "ya da toprak hesaplanandan fazla su tutuyor olabilir.")
     return sonuc, uyari, ek
+
+
+def gecmis_yorum(k, bugun):
+    """Geçmiş yıllarla karşılaştırma cümlesi ve gerekirse uyarı."""
+    if not k or not k.get("n"):
+        if k is not None and k.get("sezon_sayisi", 0) == 0:
+            return ["Bu ürün için karşılaştırılabilir geçmiş sezon bulunamadı (ya da geçmiş yıllar henüz işleniyor)."], []
+        return [], []
+    g, v, n = k["gun"], k["deger"], k["n"]
+    metin = (f"Ekimden sonraki {g}. günde bu yıl NDVI {v:.2f}; geçmiş {n} sezonda aynı gün ortalama "
+             f"{k['ort']:.2f} ({k['min']:.2f}–{k['max']:.2f}).")
+    uyari = []
+    if n >= 2 and v < k["min"] - 0.03:
+        metin += " Bu yıl geçmiş sezonların hepsinden geride."
+        if n >= 3 and g >= 30 and v < k["min"] - 0.05:
+            uyari.append({"anahtar": "gecmis_geride", "seviye": "saglik", "tekrar": 14,
+                          "metin": f"Geçmiş {n} sezonun hepsinden geride: ekimden {g} gün sonra NDVI {v:.2f}, "
+                                   f"geçmişte {k['min']:.2f}–{k['max']:.2f}."})
+    elif v - k["ort"] < -0.08:
+        metin += " Geçmiş yılların ortalamasının gerisinde."
+    elif v - k["ort"] > 0.08:
+        metin += " Geçmiş yılların ortalamasından ileride."
+    else:
+        metin += " Geçmiş yıllarla benzer gidiyor."
+    return [metin], uyari
