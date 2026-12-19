@@ -3,7 +3,7 @@
 Sezon tespiti: NDVI eğrisinde en az 0,45'e çıkan ve öncesindeki çukurdan en az 0,20 yükselen her tepe
 bir sezondur. Çıkış = çukurdan sonra NDVI'nın çukurun 0,10 üstüne kalıcı olarak çıktığı gün.
 Tahmini ekim = çıkış - gecikme (kış tahılında 14, yaz ürününde 12 gün; mevcut tarlalardan ayarlandı).
-Tür: tepe Şubat–Mayıs → kış tahılı, Haziran–Eylül → yaz ürünü.
+Tür: çıkış Ekim–Şubat → kış tahılı, Mart–Temmuz → yaz ürünü (Ağustos–Eylül çıkışı ilkbaharda biterse kış).
 """
 import datetime as dt
 import logging
@@ -163,9 +163,16 @@ def bul(gecmis_liste, gozlem_liste, bugun):
         zirve = dt.date.fromordinal(int(gunler[i]))
         if (bugun - zirve).days < 30 or cikis is None:
             continue  # süren sezon ya da başlangıcı görülemeyen sezon
-        ay = zirve.month
-        tur = "kis" if 2 <= ay <= 5 else "yaz" if 6 <= ay <= 9 else "diger"
         c = dt.date.fromordinal(int(gunler[cikis]))
+        b = dt.date.fromordinal(int(gunler[bitis])) if bitis is not None else None
+        # tür, çıkış ayına göre: Ekim–Şubat kış tahılı, Mart–Temmuz yaz ürünü;
+        # Ağustos–Eylül çıkışı ancak ilkbaharda biterse (erken ekilmiş kışlık) kış, yoksa diğer
+        if c.month in (10, 11, 12, 1, 2):
+            tur = "kis"
+        elif 3 <= c.month <= 7:
+            tur = "yaz"
+        else:
+            tur = "kis" if b and 3 <= b.month <= 6 and (b - c).days > 150 else "diger"
         gozlem_say = sum(1 for g, _ in s if gunler[j] <= g <= gunler[i])
         sezonlar.append({
             "id": zirve.strftime("%Y-%m"), "tur": tur, "cikis": c.isoformat(),
@@ -201,7 +208,7 @@ def karsilastir(ozellik, sezonlar, duz, seri, gozlem_liste, bugun):
     uzunluk = 260 if grup == "kis" else 170
     # aynı ürün; ürünü girilmemiş sezonlarda aynı tür (kış tahılı / yaz ürünü)
     gecen = [s for s in sezonlar if s.get("urun") != "yok"
-             and (s["urun"] == urun or (not s["urun"] and s["tur"] == grup))]
+             and (s["urun"] == urun or (not s["urun"] and s["tur"] == grup and s["guven"] == "iyi"))]
     xs = np.array([g for g, _ in seri])
     ys = np.array([v for _, v in seri])
     egriler = []
