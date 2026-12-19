@@ -483,7 +483,7 @@ function gecmisBolumu(t){
       <td>${x.urun?`<b>${esc(SEZ_URUN[x.urun])}</b>`:esc(TUR[x.tur])}<small>çıkış ${uzun(x.cikis).slice(0,5)} · en yüksek NDVI ${x.zirve_ndvi.toFixed(2)}${x.guven==='düşük'?' · az görüntü':''}</small></td>
       <td>${x.ekim?`<b>${uzun(x.ekim)}</b>`:`~${uzun(x.tahmini_ekim)}`}</td>
       <td><button type="button" data-sezon="${esc(x.id)}">Düzenle</button></td></tr>`).join('')}</tbody></table></div>
-      <p class="alt">Kalın yazılanlar senin girdiğin bilgiler. "~" işaretli ekim tarihleri çıkış gününden tahmin edildi (çıkıştan 14 gün önce, mısırda 12). Bildiğin tarihleri girersen karşılaştırma daha doğru olur.</p>` : '';
+      <p class="alt">Kalın yazılanlar senin girdiğin bilgiler. "~" işaretli ekim tarihleri çıkış gününden tahmin edildi (çıkıştan 18 gün önce, mısırda 20; senin verdiğin gerçek tarihlerden ölçüldü). Bildiğin tarihleri girersen karşılaştırma daha doğru olur.</p>` : '';
   return durum + ozet + grafik + tablo;
 }
 function grafikGecmis(t){

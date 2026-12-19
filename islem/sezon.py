@@ -2,8 +2,8 @@
 
 Sezon tespiti: NDVI eğrisinde en az 0,45'e çıkan ve öncesindeki çukurdan en az 0,20 yükselen her tepe
 bir sezondur. Çıkış = çukurdan sonra NDVI'nın çukurun 0,10 üstüne kalıcı olarak çıktığı gün.
-Tahmini ekim = çıkış - gecikme (kış tahılında 14, yaz ürününde 12 gün; mevcut tarlalardan ayarlandı).
-Tür: çıkış Ekim–Şubat → kış tahılı, Mart–Temmuz → yaz ürünü (Ağustos–Eylül çıkışı ilkbaharda biterse kış).
+Tahmini ekim = çıkış - gecikme (kış tahılında 18, yaz ürününde 20 gün; kullanıcının verdiği gerçek ekim tarihlerinden ayarlandı).
+Tür: çıkış Ekim–Şubat → kış tahılı, Mart–Ağustos → yaz ürünü (Eylül çıkışı ilkbaharda biterse kış).
 """
 import datetime as dt
 import logging
@@ -17,7 +17,7 @@ from . import uydu
 log = logging.getLogger("sezon")
 
 BASLANGIC_YIL = 2018
-GECIKME = {"kis": 14, "yaz": 12, "diger": 14}
+GECIKME = {"kis": 18, "yaz": 20, "diger": 18}  # gün; 2022–2026 arası 35 sezonun gerçek ekim tarihinden ölçüldü (ortanca)
 TUR_ADI = {"kis": "Kış tahılı", "yaz": "Yaz ürünü", "diger": "Diğer"}
 URUN_GRUP = {"bugday": "kis", "arpa": "kis", "misir": "yaz"}
 
@@ -165,11 +165,11 @@ def bul(gecmis_liste, gozlem_liste, bugun):
             continue  # süren sezon ya da başlangıcı görülemeyen sezon
         c = dt.date.fromordinal(int(gunler[cikis]))
         b = dt.date.fromordinal(int(gunler[bitis])) if bitis is not None else None
-        # tür, çıkış ayına göre: Ekim–Şubat kış tahılı, Mart–Temmuz yaz ürünü;
-        # Ağustos–Eylül çıkışı ancak ilkbaharda biterse (erken ekilmiş kışlık) kış, yoksa diğer
+        # tür, çıkış ayına göre: Ekim–Şubat kış tahılı, Mart–Ağustos yaz ürünü (ikinci ürün mısır Ağustos başında çıkar);
+        # Eylül çıkışı ancak ilkbaharda biterse (erken ekilmiş kışlık) kış, yoksa diğer
         if c.month in (10, 11, 12, 1, 2):
             tur = "kis"
-        elif 3 <= c.month <= 7:
+        elif 3 <= c.month <= 8:
             tur = "yaz"
         else:
             tur = "kis" if b and 3 <= b.month <= 6 and (b - c).days > 150 else "diger"
