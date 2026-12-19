@@ -459,7 +459,7 @@ function grafikIsil(t){
   el.innerHTML=s;
 }
 const TUR = {kis:'Kış tahılı', yaz:'Yaz ürünü', diger:'Diğer'};
-const SEZ_URUN = {bugday:'Buğday', arpa:'Arpa', misir:'Mısır', diger:'Diğer', yok:'Sezon yok / hatalı'};
+const SEZ_URUN = {bugday:'Buğday', arpa:'Arpa', misir:'Mısır', yonca:'Yonca', diger:'Diğer', yok:'Sezon yok / hatalı'};
 function sezonDuz(t, x){ // senin girdiğin son bilgi (sezonlar.json), hesaplama sonucundan önce gelir
   const d=S.sezonDuz?.[t.id]||{};
   if(d[x.id]) return d[x.id];
