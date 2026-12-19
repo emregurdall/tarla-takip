@@ -15,7 +15,7 @@ from zoneinfo import ZoneInfo
 import numpy as np
 from shapely.geometry import shape
 
-from . import hava, su, telegram, uydu, yorum
+from . import hava, landsat, su, telegram, uydu, yorum
 from .ayarlar import GERIYE_GUN, SAKLANAN_RESIM, SULAMA_ADI, URUNLER
 
 logging.basicConfig(level=logging.INFO, format="%(asctime)s %(name)s: %(message)s", stream=sys.stdout)
@@ -98,6 +98,7 @@ def main():
     durum = oku(os.path.join(SONUC, "durum.json"), {})
     gozlem = oku(os.path.join(SONUC, "gozlem.json"), {})
     onbellek = oku(os.path.join(SONUC, "hava_onbellek.json"), {})
+    isil = oku(os.path.join(SONUC, "isil.json"), {})
     sulamalar = oku(os.path.join(VERI, "sulamalar.json"), [])
     tg_sulamalar = oku(os.path.join(SONUC, "tg_sulamalar.json"), [])
     token = os.environ.get("TELEGRAM_TOKEN", "").strip()
@@ -228,6 +229,60 @@ def main():
             if dl:
                 dizi_yaz(aid, dl[-1])
 
+    # ---------- 2b. Landsat ısıl ----------
+    ls = durum.setdefault("landsat", {})
+    for aid in list(ls):
+        if aid not in canli:
+            ls.pop(aid)
+            isil.pop(aid, None)
+    ls_bas = {}
+    for a in alanlar:
+        k = ls.get(a["id"])
+        kayip = any(o.get("sinir") and not os.path.exists(os.path.join(RESIM, a["id"], f"{o['t']}_isil.png"))
+                    for o in isil.get(a["id"], []))  # Sentinel yeniden işlenince resim klasörü silinmiş olabilir
+        if not k or k.get("hash") != a["hash"] or kayip:
+            ls[a["id"]] = {"hash": a["hash"], "items": []}
+            isil[a["id"]] = []
+            ls_bas[a["id"]] = bugun - dt.timedelta(days=GERIYE_GUN)
+        else:
+            ls_bas[a["id"]] = bugun - dt.timedelta(days=20)
+    if alanlar:
+        try:
+            sinirlar = [shape(a["geom"]).bounds for a in alanlar]
+            bbox = [min(b[0] for b in sinirlar), min(b[1] for b in sinirlar),
+                    max(b[2] for b in sinirlar), max(b[3] for b in sinirlar)]
+            ls_item = landsat.ara(bbox, min(ls_bas.values()).isoformat(), bugun.isoformat())
+            ls_item.sort(key=lambda i: i["properties"]["datetime"])
+            log.info("%d Landsat geçişi bulundu", len(ls_item))
+            sicaklik = lambda lat, lon, z: hava.saatlik_sicaklik(lat, lon, z, onbellek)  # noqa: E731
+            for it in ls_item:
+                if time.time() - baslama > SURE_SINIRI + 10 * 60:
+                    log.warning("Süre sınırı: kalan Landsat görüntüleri bir sonraki çalışmada")
+                    break
+                t = it["properties"]["datetime"][:10]
+                hedef = [a for a in alanlar if it["id"] not in ls[a["id"]]["items"] and t >= ls_bas[a["id"]].isoformat()]
+                if not hedef:
+                    continue
+                try:
+                    sonuc = landsat.isle_item(it, hedef, RESIM, sicaklik)
+                except Exception as e:
+                    log.warning("Landsat %s işlenemedi: %s", it["id"], e)
+                    continue
+                for a in hedef:
+                    ls[a["id"]]["items"] = (ls[a["id"]]["items"] + [it["id"]])[-300:]
+                for aid, kayit in sonuc.items():
+                    liste = isil.setdefault(aid, [])
+                    eski = next((o for o in liste if o["t"] == kayit["t"]), None)
+                    if eski and eski.get("temiz", 0) >= kayit["temiz"]:
+                        continue
+                    if eski:
+                        liste.remove(eski)
+                    liste.append(kayit)
+                    liste.sort(key=lambda o: o["t"])
+                log.info("Landsat %s: %d tarla", it["id"], len(sonuc))
+        except Exception as e:
+            log.exception("Landsat araması başarısız: %s", e)
+
     # ---------- 3. Hava ve su bilançosu ----------
     tum_sulama = [s for s in sulamalar + tg_sulamalar if s.get("alan") and s.get("t")]
     hava_veri, bilanco = {}, {}
@@ -276,12 +331,23 @@ def main():
             if dt_temiz and temiz and abs((dt.date.fromisoformat(dt_temiz[-1]["t"]) - dt.date.fromisoformat(temiz[-1]["t"])).days) <= 6:
                 kardes.append(dt_temiz[-1]["ndvi"])
         yorumlar, uyarilar = yorum.uret(p, b, gozlem.get(a["id"], []), kardes, bugun)
+        try:
+            sz, sz_uyari, sz_ek = yorum.susuzluk(p, b, gozlem.get(a["id"], []), isil.get(a["id"], []), bugun)
+        except Exception as e:
+            log.exception("Susuzluk değerlendirmesi hatası (%s): %s", a["id"], e)
+            sz, sz_uyari, sz_ek = None, [], []
+        if sz and sz["karar"] != "yok":
+            yorumlar.insert(0, f"{sz['baslik']}: {sz['ozet']}")
+        yorumlar += sz_ek
+        uyarilar += sz_uyari
         for u in uyarilar:
             tum_uyari.append((a, u))
         cikti.append({
             "id": a["id"], "ad": a["ad"], "ozellik": p, "durum": b.get("durum", "eksik"),
             "su": b, "yorum": yorumlar, "uyarilar": uyarilar,
             "gozlem": gozlem.get(a["id"], []),
+            "isil": isil.get(a["id"], []),
+            "susuzluk": sz,
             "saglik": [u["metin"] for u in uyarilar if u["seviye"] in ("saglik", "hava")],
         })
 
@@ -317,7 +383,7 @@ def main():
                     satirlar.append(f"\n<b>{telegram_kacis(a['ad'])}</b>" + (f" ({alt})" if alt else ""))
                     for u in us:
                         isaret = {"su:acil": "🔴", "su:yakin": "🟠", "don": "❄️", "sicak": "🌡",
-                                  "su_birikintisi": "🌊"}.get(u["anahtar"].split(":")[0] if not u["anahtar"].startswith("su:") else u["anahtar"], "🌱")
+                                  "su_birikintisi": "🌊", "susuzluk": "🥵", "celiski": "⚠️"}.get(u["anahtar"].split(":")[0] if not u["anahtar"].startswith("su:") else u["anahtar"], "🌱")
                         satirlar.append(f"{isaret} {u['metin']}")
                     if adres:
                         satirlar.append(f'<a href="{adres}#{aid}">Haritada aç</a>')
@@ -344,6 +410,13 @@ def main():
         log.info("Telegram ayarlı değil; %d tarla için uyarı gönderilmedi", len(gidecek))
 
     # ---------- 6. Kaydet ----------
+    for c in cikti:  # eski ısıl resimleri temizle
+        for o in [o for o in c["isil"] if o.get("sinir")][:-SAKLANAN_RESIM]:
+            o.pop("sinir", None)
+            try:
+                os.remove(os.path.join(RESIM, c["id"], f"{o['t']}_isil.png"))
+            except FileNotFoundError:
+                pass
     for c in cikti:  # eski resimleri temizle
         temiz = [o for o in c["gozlem"] if o.get("sinir")]
         for o in temiz[:-SAKLANAN_RESIM]:
@@ -360,6 +433,7 @@ def main():
         "telegram": bool(token and chat_id), "alanlar": cikti,
     })
     yaz(os.path.join(SONUC, "gozlem.json"), gozlem)
+    yaz(os.path.join(SONUC, "isil.json"), isil)
     yaz(os.path.join(SONUC, "hava_onbellek.json"), onbellek)
     yaz(os.path.join(SONUC, "tg_sulamalar.json"), tg_sulamalar, 1)
     yaz(os.path.join(SONUC, "durum.json"), durum, 1)

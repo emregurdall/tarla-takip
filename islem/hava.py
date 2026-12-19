@@ -29,6 +29,31 @@ def _cek(url, params):
     return out
 
 
+def saatlik_sicaklik(lat, lon, zaman_utc, onbellek):
+    """Belirli bir andaki 2 m hava sıcaklığı (°C), saatlik veriden ara değerle. Hata olursa None."""
+    key = anahtar(lat, lon)
+    gun = zaman_utc.date()
+    depo = onbellek.setdefault("_saatlik", {}).setdefault(key, {})
+    if gun.isoformat() not in depo:
+        eski = (dt.datetime.now(dt.timezone.utc).date() - gun).days > 6
+        params = {"latitude": round(lat, 2), "longitude": round(lon, 2), "hourly": "temperature_2m",
+                  "start_date": gun.isoformat(), "end_date": gun.isoformat(), "timezone": "GMT"}
+        try:
+            r = requests.get(ARSIV if eski else TAHMIN, params=params, timeout=60)
+            r.raise_for_status()
+            sic = r.json()["hourly"]["temperature_2m"]
+            if len(sic) < 24 or any(v is None for v in sic[:24]):
+                return None
+            depo[gun.isoformat()] = [round(float(v), 1) for v in sic[:24]]
+        except Exception as e:
+            log.warning("Saatlik sıcaklık alınamadı (%s %s): %s", key, gun, e)
+            return None
+    s = depo[gun.isoformat()]
+    h = zaman_utc.hour + zaman_utc.minute / 60
+    i = min(int(h), 22)
+    return s[i] + (s[i + 1] - s[i]) * (h - i)
+
+
 def anahtar(lat, lon):
     return f"{round(lat, 1):.1f},{round(lon, 1):.1f}"
 

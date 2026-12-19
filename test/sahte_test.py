@@ -110,6 +110,42 @@ for k, gun in enumerate(range(70, -1, -5)):
                                      ("rededge1", "B05"), ("nir08", "B8A"))},
     })
 
+# ---- sahte Landsat: A susuz (sıcak), B sulu (serin); çevrede kuru-ıslak çeşitlilik ----
+from islem import landsat  # noqa: E402
+rng = np.random.default_rng(3)
+N30 = N10 // 3
+ls_itemler = []
+yy30, xx30 = np.mgrid[0:N30, 0:N30]
+for k2, gun in enumerate((40, 24, 8, 2)):
+    t = BUGUN - dt.timedelta(days=gun)
+    nd = rng.uniform(0.1, 0.85, (N30, N30))
+    islak = rng.random((N30, N30)) < 0.5
+    lst = np.where(islak, 26 + rng.normal(0, 1, nd.shape), 46 - 18 * nd + rng.normal(0, 1, nd.shape))
+    # A: satır 10-26, sütun 10-33 ; B: satır 33-53, sütun 36-56 (30 m piksel)
+    nd[10:27, 10:34] = 0.75
+    lst[10:27, 10:34] = (30 if gun > 20 else 31.5 + 0.0) + (0 if gun > 20 else 1.5)
+    if gun <= 8:
+        lst[10:27, 10:34] = 44 - 18 * 0.75 + 1  # A ısınıyor: kuru kenara yakın
+    nd[33:54, 36:57] = 0.78
+    lst[33:54, 36:57] = 26.5
+    red = np.full(nd.shape, 0.06)
+    nir = red * (1 + nd) / (1 - nd)
+    pfx = f"ls{t:%Y%m%d}"
+    karo_yaz(pfx + "_lwir", np.clip((lst + 273.15 - 149) / 0.00341802, 1, 65535).astype(np.uint16), 30)
+    karo_yaz(pfx + "_red", np.clip((red + 0.2) / 2.75e-5, 1, 65535).astype(np.uint16), 30)
+    karo_yaz(pfx + "_nir", np.clip((nir + 0.2) / 2.75e-5, 1, 65535).astype(np.uint16), 30)
+    karo_yaz(pfx + "_qa", np.full(nd.shape, 21824, np.uint16), 30)
+    sb = {"scale": 2.75e-05, "offset": -0.2, "nodata": 0}
+    ls_itemler.append({"id": f"LC09_L2SP_180034_{t:%Y%m%d}", "properties": {
+        "datetime": f"{t}T08:46:00Z", "proj:epsg": 32635, "platform": "landsat-9", "eo:cloud_cover": 5},
+        "assets": {"lwir11": {"href": f"http://localhost:8765/{pfx}_lwir.tif", "raster:bands": [{"scale": 0.00341802, "offset": 149, "nodata": 0}]},
+                   "red": {"href": f"http://localhost:8765/{pfx}_red.tif", "raster:bands": [sb]},
+                   "nir08": {"href": f"http://localhost:8765/{pfx}_nir.tif", "raster:bands": [sb]},
+                   "qa_pixel": {"href": f"http://localhost:8765/{pfx}_qa.tif", "raster:bands": [{}]}}})
+landsat.ara = lambda bbox, bas, bit, max_bulut=70: [i for i in ls_itemler if bas <= i["properties"]["datetime"][:10] <= bit]
+landsat.izin = lambda: "sahte=1"
+hava.saatlik_sicaklik = lambda lat, lon, z, onb: 28.0
+
 srv = http.server.ThreadingHTTPServer(("localhost", 8765), functools.partial(
     http.server.SimpleHTTPRequestHandler, directory=CIKTI + "/karo"))
 srv.RequestHandlerClass.log_message = lambda *a: None
@@ -153,6 +189,11 @@ for a in v["alanlar"]:
     for y in a["yorum"]:
         print("  -", y)
     print("  sağlık:", a["saglik"])
+    print("  ısıl:", [(o["t"][5:], o.get("tvdi"), o.get("lst"), o.get("dT"), o.get("kontrast")) for o in a["isil"]])
+    if a["susuzluk"]:
+        print("  SUSUZLUK:", a["susuzluk"]["baslik"], "|", a["susuzluk"]["ozet"])
+        for k in a["susuzluk"]["kanitlar"]:
+            print("     -", k["durum"], "|", k["ad"], "|", k["deger"])
     for u in a["uyarilar"]:
         print("  !", u)
 srv.shutdown()

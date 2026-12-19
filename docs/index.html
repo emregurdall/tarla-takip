@@ -78,9 +78,18 @@ main{display:grid;grid-template-columns:minmax(0,1fr) 440px;height:calc(100dvh -
 #panel h3{font-size:21px;margin:26px 0 8px}
 .alt{color:var(--soluk);margin:6px 0 14px}
 .kutu{border-left:6px solid var(--d);background:color-mix(in srgb,var(--d) 12%,var(--bg));padding:12px 14px;border-radius:0 12px 12px 0}
-.kutu b{font-size:22px;font-family:"Barlow Condensed",sans-serif;display:block}
+.kutu>b{font-size:22px;font-family:"Barlow Condensed",sans-serif;display:block}
 .yorum{padding-left:20px;margin:14px 0 0}
-.saglik{--d:#8e44ad;margin-top:10px}.saglik ul{margin:6px 0 0;padding-left:20px}
+.saglik{--d:#8e44ad;margin-top:10px}
+.susuz{margin-top:10px}.susuz>span{display:block;margin-bottom:6px}
+.kanit{width:100%;border-collapse:collapse;font-size:14px;margin:6px 0}
+.kanit th{text-align:left;font-weight:600;color:var(--soluk);padding:4px 6px}
+.kanit td{vertical-align:top;padding:6px;border-top:1px solid var(--cizgi)}
+.kanit small{display:block;color:var(--soluk)}.kanit .kad{font-weight:600}
+.nokta{display:inline-block;width:10px;height:10px;border-radius:50%;background:var(--n);margin-right:6px}
+.kanit thead{display:none}.kanit tr{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:0 10px;border-top:1px solid var(--cizgi);padding:8px 0}
+.kanit td{border:0;padding:1px 0}.kanit td:nth-child(1),.kanit td:nth-child(2){grid-column:1/-1}.kanit td:nth-child(3){color:var(--soluk)}.kanit td:nth-child(4){text-align:right}
+.kanit .kad{font-size:16px}.saglik ul{margin:6px 0 0;padding-left:20px}
 .cip.saglik-cip{--d:#8e44ad;margin-top:4px}
 .yorum li{margin:4px 0}
 .seg{display:inline-flex;max-width:100%;overflow-x:auto;border:1px solid var(--cizgi);border-radius:10px}
@@ -139,8 +148,10 @@ const RENK = {acil:'#d7301f', yakin:'#ee7d1a', izle:'#d4ae12', iyi:'#2f9e57', pa
 const NDVI_R = [[-0.1,'#a50026'],[0.15,'#f46d43'],[0.3,'#fee08b'],[0.45,'#d9ef8b'],[0.6,'#66bd63'],[0.75,'#1a9850'],[0.9,'#006837']];
 const FARK_R = [[-0.3,'#b2182b'],[-0.15,'#ef8a62'],[-0.05,'#fddbc7'],[0,'#f7f7f7'],[0.05,'#d9f0d3'],[0.15,'#7fbf7b'],[0.3,'#1b7837']];
 const NDRE_R = [[-0.05,'#a6611a'],[0.1,'#e9d16f'],[0.2,'#c2df6f'],[0.3,'#78c35a'],[0.45,'#2e9a46'],[0.6,'#0b5d2c']];
+const TVDI_R = [[0,'#2166ac'],[0.2,'#67a9cf'],[0.4,'#d1e5f0'],[0.5,'#fddbc7'],[0.6,'#f4a582'],[0.8,'#d6604d'],[1,'#b2182b']];
 const KATMAN_VAR = (o, k) => k==='fark' ? !!o.fark : k==='ndre' ? !!o.sinir && o.ndre!=null : !!o.sinir;
-const KATMAN_DEGER = (o, k) => (k==='ndmi' ? o.ndmi : k==='ndre' ? o.ndre : o.ndvi);
+const KATMAN_DEGER = (o, k) => (k==='ndmi' ? o.ndmi : k==='ndre' ? o.ndre : k==='isil' ? o.tvdi : o.ndvi);
+const KAYNAK = (t, k) => (k==='isil' ? t.s?.isil : t.s?.gozlem) || [];
 const NDMI_R = [[-0.3,'#8c2d04'],[-0.1,'#f16913'],[0.05,'#fdd0a2'],[0.2,'#9ecae1'],[0.35,'#4292c6'],[0.5,'#08519c']];
 
 const ls = {get(k){try{return localStorage.getItem(k)}catch{return null}}, set(k,v){try{v==null||v===''?localStorage.removeItem(k):localStorage.setItem(k,v)}catch{}}};
@@ -262,7 +273,7 @@ const alanG = L.featureGroup().addTo(harita);
 
 function sinirlaraSigdir(){ const b=alanG.getBounds(); if(b.isValid()) harita.fitBounds(b, {padding:[30,30], maxZoom:16}) }
 function gozlemSec(t){
-  const r = (t.s?.gozlem||[]).filter(o=>KATMAN_VAR(o, S.katman));
+  const r = KAYNAK(t, S.katman).filter(o=>KATMAN_VAR(o, S.katman));
   if(S.secili===t.id && S.tarih) return r.find(o=>o.t===S.tarih) || r.at(-1);
   return r.at(-1);
 }
@@ -312,23 +323,24 @@ function liste(){
       <span class="sag"><span class="cip durum-${DURUM[t.durum][1]}">${DURUM[t.durum][0]}</span>${t.s?.saglik?.length?'<br><span class="cip saglik-cip">Sağlık uyarısı</span>':''}<small>${esc(sagBilgi(t))}</small></span></button></li>`).join('')}</ul>`;
 }
 function katmanSecici(){
-  return `<span class="seg" role="group" aria-label="Uydu katmanı">${[['ndvi','NDVI'],['ndre','Klorofil'],['ndmi','Nem'],['fark','Değişim'],['yok','Kapalı']].map(([k,a])=>`<button type="button" data-katman="${k}" aria-pressed="${S.katman===k}">${a}</button>`).join('')}</span>`;
+  return `<span class="seg" role="group" aria-label="Uydu katmanı">${[['ndvi','NDVI'],['ndre','Klorofil'],['ndmi','Nem'],['isil','Isıl'],['fark','Değişim'],['yok','Kapalı']].map(([k,a])=>`<button type="button" data-katman="${k}" aria-pressed="${S.katman===k}">${a}</button>`).join('')}</span>`;
 }
 function katmanLejant(){
   if(S.katman==='yok') return '';
-  const r = {ndvi:NDVI_R, ndmi:NDMI_R, ndre:NDRE_R, fark:FARK_R}[S.katman], a=r[0][0], b=r.at(-1)[0];
+  const r = {ndvi:NDVI_R, ndmi:NDMI_R, ndre:NDRE_R, fark:FARK_R, isil:TVDI_R}[S.katman], a=r[0][0], b=r.at(-1)[0];
   const g = r.map(([v,c])=>`${c} ${((v-a)/(b-a)*100).toFixed(0)}%`).join(',');
-  const [sol, sag] = {ndvi:['Zayıf / çıplak','Yoğun yeşil'], ndmi:['Kuru','Nemli'], ndre:['Sarı / düşük','Koyu yeşil / yüksek'], fark:['Geriledi','Gelişti']}[S.katman];
+  const [sol, sag] = {ndvi:['Zayıf / çıplak','Yoğun yeşil'], ndmi:['Kuru','Nemli'], ndre:['Sarı / düşük','Koyu yeşil / yüksek'], fark:['Geriledi','Gelişti'], isil:['Serin (sulu)','Sıcak (susuz)']}[S.katman];
   const kare = c => `<span style="display:inline-block;width:14px;height:10px;background:${c};border-radius:3px"></span>`;
   return `<div class="lejant"><span>${sol}</span><i style="background:linear-gradient(90deg,${g})"></i><span>${sag}</span></div>`
     + (S.katman==='fark' ? '<div class="lejant"><span>Önceki bulutsuz görüntüden bu yana, tarlanın geneline göre değişim. Kırmızı lekeler yerinde bakılacak yerlerdir.</span></div>' : '')
+    + (S.katman==='isil' ? '<div class="lejant"><span>Landsat yaprak sıcaklığından su stresi (TVDI, 30 m). 0,6 üstü (turuncu-kırmızı) su stresi demektir. Yeşillik azken ve kışın güvenilmez.</span></div>' : '')
     + (S.katman==='ndre' ? '<div class="lejant"><span>Yaprak klorofili (NDRE, 20 m çözünürlük). Bitki büyüdükçe artar; aynı dönemde tarlanın bir yerinde daha sarı kalan kısımlar azot eksikliği ya da hastalık işareti olabilir.</span></div>' : '')
     + `<div class="lejant">${kare('#969696')}<span>Bulut / gölge</span>${kare('#286ee6')}<span>Su birikintisi</span></div>`;
 }
 function detay(){
   const t = tarlalar().find(x=>x.id===S.secili);
   const s=t.s, su=s?.su||{}, d=DURUM[t.durum];
-  const resimli=(s?.gozlem||[]).slice(-40).reverse();
+  const resimli=KAYNAK(t, S.katman).slice(-40).reverse();
   const g=gozlemSec(t);
   if(!S.tarih && g) S.tarih=g.t;
   let kutu='';
@@ -342,19 +354,24 @@ function detay(){
     <h2>${esc(t.ad)}</h2>
     <p class="alt">${esc([altBilgi(t), TOPRAK[t.p.toprak] + (t.p.su_tutma?` (${t.p.su_tutma} mm/m${t.p.toprak_not?', analiz':''})`:''), t.p.ekim?`ekim ${uzun(t.p.ekim)}`:'', su.gun!=null?`${su.gun}. gün, ${EVRE[su.evre]||''}`:''].filter(Boolean).join(' · '))}</p>
     <div class="kutu durum-${d[1]}"><b>${d[0]}</b>${esc(kutu)}</div>
+    ${susuzlukKutusu(s?.susuzluk)}
     ${s?.saglik?.length?`<div class="kutu saglik"><b>Bitki sağlığı: ${s.saglik.length} uyarı</b><ul>${s.saglik.map(y=>`<li>${esc(y)}</li>`).join('')}</ul></div>`:''}
     <ul class="yorum">${(s?.yorum||[]).map(y=>`<li>${esc(y)}</li>`).join('')}</ul>
 
     <h3>Uydu görüntüsü</h3>
     ${katmanSecici()}
     <div class="tarihler" role="group" aria-label="Görüntü tarihi">${resimli.length?resimli.map(o=>o.sinir
-      ?`<button type="button" data-tarih="${o.t}" aria-pressed="${S.tarih===o.t}" ${KATMAN_VAR(o, S.katman==='yok'?'ndvi':S.katman)?'':'disabled'}>${kisa(o.t)} · ${(KATMAN_DEGER(o, S.katman) ?? o.ndvi).toFixed(2)}</button>`
-      :`<button type="button" disabled title="Tarlanın %${Math.round(o.temiz*100)}'i açık">${kisa(o.t)} · bulut</button>`).join(''):'<span class="alt">Henüz görüntü yok.</span>'}</div>
+      ?`<button type="button" data-tarih="${o.t}" aria-pressed="${S.tarih===o.t}" ${KATMAN_VAR(o, S.katman==='yok'?'ndvi':S.katman)?'':'disabled'}>${kisa(o.t)} · ${(KATMAN_DEGER(o, S.katman) ?? o.ndvi ?? 0).toFixed(2)}</button>`
+      :`<button type="button" disabled title="Tarlanın %${Math.round(o.temiz*100)}'i açık">${kisa(o.t)} · ${o.temiz<0.7?'bulut':'veri yok'}</button>`).join(''):'<span class="alt">Henüz görüntü yok.</span>'}</div>
     ${katmanLejant()}
 
     <h3>Bitki gelişimi</h3>
     <svg class="gr" id="g1" height="210" role="img" aria-label="NDVI ve NDMI zaman grafiği"></svg>
     <div class="isaret"><span style="--r:#1a9850">NDVI (yeşillik)</span><span style="--r:var(--mavi)">NDMI (yaprak nemi)</span><span style="--r:#8e44ad">NDRE (klorofil)</span><span style="--r:#9aa39d">Bulutlu geçiş</span></div>
+
+    <h3>Yaprak sıcaklığı (Landsat)</h3>
+    <svg class="gr" id="g3" height="170" role="img" aria-label="Landsat ısıl stres indeksi grafiği"></svg>
+    <div class="isaret"><span style="--r:#d6604d">TVDI (0 serin, 1 kuru)</span><span style="--r:#d7301f">0,6 stres sınırı</span><span style="--r:#9aa39d">Bulutlu / ölçülemedi</span></div>
 
     <h3>Toprak suyu</h3>
     ${su.gunler?`<svg class="gr" id="g2" height="230" role="img" aria-label="Topraktaki kullanılabilir su grafiği"></svg>
@@ -367,9 +384,41 @@ function detay(){
     <button class="ana-btn" data-sulekle>+ Sulama kaydet</button>
 
     <div class="islemler"><button data-bilgi>Bilgileri düzenle</button><button data-sinir>Sınırı düzenle</button><button class="tehlike" data-sil>Tarlayı sil</button></div>`;
-  grafikIndeks(t); if(su.gunler) grafikSu(su);
+  grafikIndeks(t); grafikIsil(t); if(su.gunler) grafikSu(su);
 }
 
+const KARAR = {basladi:['acil','Susuzluk başladı'], olasi:['yakin','Susuzluk belirtisi var'], yaklasiyor:['izle','Susuzluk yaklaşıyor'], yok:['iyi','Susuzluk belirtisi yok']};
+const KANIT = {var:['#d7301f','Susuzluk gösteriyor'], zayif:['#ee7d1a','Hafif'], yakin:['#ee7d1a','Yaklaşıyor'], yok:['#2f9e57','Sorun yok'], veri_yok:['#8a948e','Ölçülemedi']};
+function susuzlukKutusu(sz){
+  if(!sz) return '';
+  const [d, b] = KARAR[sz.karar];
+  return `<div class="kutu durum-${d} susuz"><b>${esc(sz.baslik)}</b><span>${esc(sz.ozet)}</span>
+    <table class="kanit stack"><thead><tr><th>Gösterge</th><th>Ölçüm</th><th>Tarih</th><th>Sonuç</th></tr></thead><tbody>${sz.kanitlar.map(k=>`<tr>
+      <td><b class="kad">${esc(k.ad)}</b><small>${esc(k.kaynak)}</small></td><td>${esc(k.deger)}${k.aciklama?`<small>${esc(k.aciklama)}</small>`:''}</td>
+      <td>${k.tarih?uzun(k.tarih):'—'}</td><td><span class="nokta" style="--n:${KANIT[k.durum][0]}"></span>${KANIT[k.durum][1]}</td></tr>`).join('')}</tbody></table>
+    <small>Karar kuralı: en az iki bağımsız gösterge susuzluk gösterirse "başladı", biri gösterirse "belirti var".</small></div>`;
+}
+function grafikIsil(t){
+  const el=$('#g3'); if(!el) return;
+  const W=el.clientWidth||400, H=170, ml=34, mr=8, mt=8, mb=22;
+  const g=t.s?.isil||[];
+  if(!g.length){ el.innerHTML='<text x="0" y="20">Henüz Landsat gözlemi yok.</text>'; return }
+  let x0=Date.parse(g[0].t), x1=Math.max(Date.parse(g.at(-1).t), Date.parse(S.veri?.bugun||bugun()));
+  if(x1-x0<20*864e5) x0=x1-20*864e5;
+  const [ex, X]=eksen(x0,x1,W,H,ml,mr,mb,mt);
+  const Y=v=>mt+(1-v)*(H-mt-mb);
+  let s=ex;
+  for(const v of [0,0.2,0.4,0.6,0.8,1]) s+=`<line x1="${ml}" x2="${W-mr}" y1="${Y(v)}" y2="${Y(v)}" stroke="currentColor" opacity="${v?0.08:0.25}"/><text x="2" y="${Y(v)+4}">${v.toFixed(1)}</text>`;
+  s+=`<line x1="${ml}" x2="${W-mr}" y1="${Y(0.6)}" y2="${Y(0.6)}" stroke="#d7301f" stroke-dasharray="6 4" stroke-width="1.5"/>`;
+  const ok=g.filter(o=>o.tvdi!=null);
+  if(ok.length>1) s+=`<path d="${ok.map((o,i)=>`${i?'L':'M'}${X(Date.parse(o.t)).toFixed(1)},${Y(o.tvdi).toFixed(1)}`).join('')}" fill="none" stroke="#d6604d" stroke-width="2"/>`;
+  for(const o of g){ const x=X(Date.parse(o.t));
+    if(o.tvdi==null){ s+=`<line x1="${x}" x2="${x}" y1="${H-mb-8}" y2="${H-mb}" stroke="#9aa39d" stroke-width="2"><title>${uzun(o.t)}: ölçülemedi</title></line>`; continue }
+    const zayif = (o.ndvi<0.35) || ((o.kontrast||0)<4);
+    s+=`<circle cx="${x}" cy="${Y(o.tvdi)}" r="5" fill="${zayif?'#fff':'#d6604d'}" stroke="#d6604d" stroke-width="1.5" ${o.sinir?`data-tarih="${o.t}" data-isil="1" style="cursor:pointer"`:''}><title>${uzun(o.t)}: TVDI ${o.tvdi.toFixed(2)}, yüzey ${o.lst} °C${o.hava!=null?`, hava ${o.hava} °C`:''}, NDVI ${o.ndvi.toFixed(2)}${zayif?' (güvenilmez: yeşillik az ya da kontrast düşük)':''}</title></circle>`;
+  }
+  el.innerHTML=s;
+}
 // ---------- grafikler ----------
 function eksen(x0,x1,W,H,ml,mr,mb,ust){
   let s=''; const ay=new Date(x0); ay.setDate(1); ay.setMonth(ay.getMonth()+1);
@@ -567,7 +616,7 @@ $('#panel').addEventListener('click', e=>{
   if(el.dataset.sec!=null) sec_(el.dataset.sec);
   else if(el.dataset.geri!=null) sec_(null);
   else if(el.dataset.katman){ S.katman=el.dataset.katman; ls.set('katman', S.katman); ciz() }
-  else if(el.dataset.tarih){ S.tarih=el.dataset.tarih; if(S.katman==='yok') S.katman='ndvi'; ciz() }
+  else if(el.dataset.tarih){ S.tarih=el.dataset.tarih; if(el.dataset.isil) S.katman='isil'; else if(S.katman==='yok' || (S.katman==='isil' && !el.closest('.tarihler'))) S.katman='ndvi'; ciz() }
   else if(el.dataset.sulekle!=null){ if(yetki()) sulamaFormu(t) }
   else if(el.dataset.bilgi!=null){ if(yetki()) bilgiFormu(t) }
   else if(el.dataset.sinir!=null) sinirDuzenle(t);
@@ -585,7 +634,7 @@ harita.on('locationerror', ()=>bildir('Konum alınamadı. Tarayıcıda konum izn
 harita.on('locationfound', e=>L.circleMarker(e.latlng, {radius:7, color:'#fff', weight:3, fillColor:'#2b7bba', fillOpacity:1}).addTo(harita));
 addEventListener('hashchange', ()=>{ const id=decodeURIComponent(location.hash.slice(1)); if(id!==(S.secili||'')) { S.secili=id||null; S.tarih=null; ciz() } });
 document.addEventListener('visibilitychange', ()=>{ if(!document.hidden && Date.now()-S.yuklendi>10*60e3) yukle() });
-const yeniden=new ResizeObserver(()=>{ const t=tarlalar().find(x=>x.id===S.secili); if(t){ grafikIndeks(t); t.s?.su?.gunler && grafikSu(t.s.su) } });
+const yeniden=new ResizeObserver(()=>{ const t=tarlalar().find(x=>x.id===S.secili); if(t){ grafikIndeks(t); grafikIsil(t); t.s?.su?.gunler && grafikSu(t.s.su) } });
 yeniden.observe($('#panel'));
 
 S.secili = decodeURIComponent(location.hash.slice(1)) || null;

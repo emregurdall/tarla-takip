@@ -4,7 +4,7 @@ Sentinel-2 uydu görüntüleriyle tarlaların NDVI (yeşillik), NDRE (klorofil) 
 
 - **Harita sayfası:** `https://emregurdall.github.io/tarla-takip/`
 - **Otomatik çalışma:** Her gün 10:00'dan 18:00'e kadar her saat başı (Türkiye saati). Tarla ya da sulama kaydettiğinde de hemen çalışır.
-- **Tamamen ücretsiz:** GitHub (çalıştırma ve sayfa), Element84 Earth Search (Sentinel-2), Open-Meteo (hava), Telegram.
+- **Tamamen ücretsiz:** GitHub (çalıştırma ve sayfa), Element84 Earth Search (Sentinel-2), Microsoft Planetary Computer (Landsat), Open-Meteo (hava), Telegram.
 
 ## Nasıl karar veriyor?
 
@@ -22,6 +22,13 @@ Sentinel-2 uydu görüntüleriyle tarlaların NDVI (yeşillik), NDRE (klorofil) 
    - **Don ve sıcak:** Önümüzdeki günlerin tahmini, bitkinin o anki evresi için tehlikeli soğuk ya da sıcak gösteriyorsa (eşikler `islem/ayarlar.py`).
 
    Uydu sorunun **yerini ve zamanını** gösterir, **sebebini** söyleyemez; uyarı gelince yerinde bakmak gerekir.
+
+4. **Susuzluk değerlendirmesi (kanıtlı).** Her tarlanın sayfasında, susuzluğun hangi verilere dayandığı tablo halinde gösterilir:
+   - **Su hesabı:** Hava verisi + bitki katsayısı + sulama kayıtlarına göre kök bölgesi doluluğu.
+   - **Yaprak sıcaklığı (Landsat 8/9 ısıl, 30 m):** TVDI yöntemi (Sandholt ve ark., 2002). Her görüntüde tarlanın çevresindeki 6 km'lik alanda, aynı yeşillikteki en sıcak pikseller "kuru kenarı", en serin yeşil pikseller "ıslak kenarı" verir; tarlanın yeri 0 (serin, sulu) ile 1 (kuru) arasında ölçülür. 0,6 ve üstü su stresi sayılır. Yeşillik azken (NDVI < 0,35) ya da görüntüde kuru-ıslak sıcaklık farkı 4 °C'den azken (kış, yağış sonrası) kullanılmaz. Veri: Microsoft Planetary Computer, USGS Landsat Collection 2 Level-2.
+   - **Yaprak nemi (Sentinel-2 NDMI)** ve **yeşillik (Sentinel-2 NDVI)** eğilimi.
+
+   En az iki bağımsız gösterge susuzluk gösterirse **"Susuzluk başladı"** denir ve Telegram'a kanıtlarıyla birlikte mesaj gider. Isıl görüntü stres gösterirken su hesabı toprağı dolu sayıyorsa (sulama kaydı eksik, damla hattı arızası gibi) ayrıca uyarılır.
 
 ## Kullanım
 

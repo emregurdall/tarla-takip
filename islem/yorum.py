@@ -189,3 +189,115 @@ def _hava_riskleri(urun, u, gunler):
         d, neden = sicak
         sonuc.append((f"Sıcak uyarısı: {_tr(d['t'])} için {d['tmax']:.0f} °C bekleniyor; {neden}.", f"sicak:{d['t']}"))
     return sonuc
+
+
+def susuzluk(ozellik, su, gozlemler, isil, bugun):
+    """Susuzluk değerlendirmesi: hangi göstergeye dayandığıyla birlikte.
+
+    Döner: (değerlendirme sözlüğü ya da None, uyarı listesi, ek yorum cümleleri)
+    """
+    from .ayarlar import ISIL_GUN, ISIL_MIN_KONTRAST, ISIL_MIN_NDVI, TVDI_HAFIF, TVDI_STRES
+    if su.get("durum") not in ("acil", "yakin", "izle", "iyi"):
+        return None, [], []
+    bugun_s = bugun.isoformat()
+    evre = su.get("evre")
+    kanit, uyari, ek = [], [], []
+
+    # 1. Su hesabı
+    d = su["durum"]
+    kanit.append({
+        "ad": "Su hesabı", "kaynak": "Hava verisi (Open-Meteo) + bitki katsayısı + sulama kayıtları",
+        "deger": f"Kök bölgesi %{su.get('doluluk')} dolu; {round(su['eksik_mm'])} mm eksik, stres sınırı {round(su['raw'])} mm",
+        "tarih": bugun_s,
+        "durum": "var" if d == "acil" else "yakin" if d == "yakin" else "yok",
+        "aciklama": {"acil": "Kolay alınabilir su bitti.",
+                     "yakin": f"Tahmine göre {su.get('gun_kaldi')} gün içinde stres sınırına gelinecek.",
+                     "izle": f"Stres sınırına {su.get('gun_kaldi')} gün var.",
+                     "iyi": "Toprakta yeterli su var."}[d]})
+
+    # 2. Landsat ısıl
+    adaylar = [o for o in isil if o.get("tvdi") is not None and _gun(o["t"], bugun_s) <= ISIL_GUN]
+    k = {"ad": "Yaprak sıcaklığı (Landsat ısıl)", "kaynak": "Landsat 8/9 yüzey sıcaklığı, TVDI yöntemi"}
+    if not adaylar:
+        son_isil = [o for o in isil if o.get("lst") is not None]
+        k.update(durum="veri_yok", tarih=son_isil[-1]["t"] if son_isil else None,
+                 deger="Son 12 günde kullanılabilir bulutsuz Landsat görüntüsü yok",
+                 aciklama="Landsat 8 günde bir geçer; bulutlu günlerde ölçüm olmaz.")
+    else:
+        o = adaylar[-1]
+        sic = f"yüzey {o['lst']:.0f} °C" + (f", hava {o['hava']:.0f} °C (fark {o['dT']:+.1f})" if o.get("hava") is not None else "")
+        if o["ndvi"] < ISIL_MIN_NDVI:
+            k.update(durum="veri_yok", tarih=o["t"], deger=f"Bitki örtüsü az (NDVI {o['ndvi']:.2f}); {sic}",
+                     aciklama="Yeşillik azken ölçülen sıcaklık bitkiyi değil toprağı gösterir.")
+        elif (o.get("kontrast") or 0) < ISIL_MIN_KONTRAST:
+            k.update(durum="veri_yok", tarih=o["t"], deger=f"Görüntüde kuru-ıslak farkı az ({o.get('kontrast', 0):.1f} °C); {sic}",
+                     aciklama="Serin havada ya da yağış sonrası tüm yüzeyler benzer sıcaklıkta olur, stres ayırt edilemez.")
+        else:
+            tv = o["tvdi"]
+            k.update(tarih=o["t"], deger=f"TVDI {tv:.2f}; {sic}; tarlanın %{round(o.get('kuru_oran', 0) * 100)}'i kuru sınıfta",
+                     durum="var" if tv >= TVDI_STRES else "zayif" if tv >= TVDI_HAFIF else "yok",
+                     aciklama=("Bitki çevredeki kuru alanlara yakın sıcaklıkta: terlemesi azalmış, su stresi var."
+                               if tv >= TVDI_STRES else
+                               "Bitki olması gerekenden biraz sıcak: hafif kuruluk." if tv >= TVDI_HAFIF else
+                               "Bitki serin: terleyerek kendini soğutuyor, su alabiliyor."))
+    kanit.append(k)
+
+    # 3 ve 4. Sentinel-2 nem ve yeşillik eğilimi
+    temiz = [o for o in gozlemler if o.get("ndvi") is not None]
+    son = temiz[-1] if temiz else None
+    once = [o for o in temiz[:-1] if son and 0 < _gun(o["t"], son["t"]) <= 30]
+    k3 = {"ad": "Yaprak nemi (Sentinel-2 NDMI)", "kaynak": "Sentinel-2, kısa dalga kızılötesi"}
+    k4 = {"ad": "Yeşillik (Sentinel-2 NDVI)", "kaynak": "Sentinel-2, kırmızı ve yakın kızılötesi"}
+    if not son or _gun(son["t"], bugun_s) > 10 or not once:
+        for kk in (k3, k4):
+            kk.update(durum="veri_yok", tarih=son["t"] if son else None,
+                      deger="Son 10 günde karşılaştırılabilir iki bulutsuz görüntü yok", aciklama="")
+    else:
+        o = once[-1]
+        g = _gun(o["t"], son["t"])
+        dn, dv = son["ndmi"] - o["ndmi"], son["ndvi"] - o["ndvi"]
+        if son["ndvi"] < ISIL_MIN_NDVI:
+            k3.update(durum="veri_yok", tarih=son["t"], deger=f"Bitki örtüsü az (NDVI {son['ndvi']:.2f})",
+                      aciklama="NDMI yaprak suyunu ölçer; yaprak azken anlamlı değil.")
+        else:
+            k3.update(tarih=son["t"], deger=f"NDMI {o['ndmi']:.2f} → {son['ndmi']:.2f} ({g} günde {dn:+.2f})",
+                      durum="var" if -dn >= 0.08 and dv > -0.08 else "zayif" if -dn >= 0.04 else "yok",
+                      aciklama="Yaprakların su içeriği düşüyor." if -dn >= 0.04 else "Yaprak nemi düşmüyor.")
+        gec = evre == "gec"
+        k4.update(tarih=son["t"], deger=f"NDVI {o['ndvi']:.2f} → {son['ndvi']:.2f} ({g} günde {dv:+.2f})",
+                  durum="yok" if gec or -dv < 0.08 else "var",
+                  aciklama=("Olgunlaşma döneminde düşüş normaldir." if gec and -dv >= 0.03 else
+                            "Yeşillik belirgin düştü (geç bir işarettir: stres epeydir sürüyor olabilir)."
+                            if -dv >= 0.08 else "Yeşillikte belirgin düşüş yok."))
+    kanit += [k3, k4]
+
+    uydu_var = [x for x in kanit[1:] if x["durum"] == "var"]
+    toplam_var = [x for x in kanit if x["durum"] == "var"]
+    zayif = [x for x in kanit if x["durum"] in ("zayif", "yakin")]
+    olculen = [x for x in kanit if x["durum"] != "veri_yok"]
+    if len(toplam_var) >= 2:
+        karar, baslik = "basladi", "Susuzluk başladı"
+    elif len(toplam_var) == 1:
+        karar, baslik = "olasi", "Susuzluk belirtisi var"
+    elif zayif:
+        karar, baslik = "yaklasiyor", "Susuzluk yaklaşıyor"
+    else:
+        karar, baslik = "yok", "Susuzluk belirtisi yok"
+    ozet = (f"{len(olculen)} ölçülebilen göstergeden {len(toplam_var)} tanesi susuzluk gösteriyor"
+            + (f" ({', '.join(x['ad'] for x in toplam_var)})" if toplam_var else "") + ".")
+    sonuc = {"karar": karar, "baslik": baslik, "ozet": ozet, "kanitlar": kanit}
+
+    if karar == "basladi":
+        uyari.append({"anahtar": "susuzluk", "seviye": "susuzluk", "tekrar": 3,
+                      "metin": f"Susuzluk başladı. " + "; ".join(f"{x['ad']}: {x['deger']}" for x in toplam_var)})
+    isil_k = kanit[1]
+    if isil_k["durum"] == "var" and (su.get("doluluk") or 0) >= 60:
+        metin = ("Isıl görüntü su stresi gösteriyor ama su hesabına göre toprak "
+                 f"%{su.get('doluluk')} dolu. Sulama kaydı eksik olabilir, damla hatlarında sorun ya da suyun "
+                 "yetişmediği bir bölge olabilir; tarlaya bak.")
+        ek.append(metin)
+        uyari.append({"anahtar": f"celiski:{isil_k['tarih']}", "seviye": "saglik", "metin": metin})
+    if kanit[0]["durum"] == "var" and isil_k["durum"] == "yok":
+        ek.append("Su hesabı sulama zamanı diyor ama ısıl görüntüde bitki serin. Son sulamayı kaydetmemiş olabilirsin "
+                  "ya da toprak hesaplanandan fazla su tutuyor olabilir.")
+    return sonuc, uyari, ek

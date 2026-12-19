@@ -53,3 +53,10 @@ DON_TAHIL_HASSAS = -2.0       # sapa kalkma, başaklanma, çiçeklenme
 SICAK_MISIR_CICEK = 35.0      # tepe püskülü / koçan püskülü döneminde
 SICAK_MISIR = 38.0
 SICAK_TAHIL_DOLUM = 33.0      # tane dolumu
+
+# ---- Landsat ısıl (TVDI) ----
+TVDI_STRES = 0.60       # bu ve üstü: su stresi
+TVDI_HAFIF = 0.45       # bu ve üstü: hafif kuruluk
+ISIL_MIN_NDVI = 0.35    # tarlada bundan az yeşillik varsa ısıl ölçüm toprağı gösterir, kullanılmaz
+ISIL_MIN_KONTRAST = 4.0 # °C: görüntüde kuru ve ıslak kenar arası bundan azsa (kış, yağış sonrası) kullanılmaz
+ISIL_GUN = 12           # en fazla bu kadar günlük ısıl görüntü değerlendirmeye girer
