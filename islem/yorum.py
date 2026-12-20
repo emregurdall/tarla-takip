@@ -208,12 +208,12 @@ def _hava_riskleri(urun, u, gunler):
     return sonuc
 
 
-def susuzluk(ozellik, su, gozlemler, isil, bugun):
+def susuzluk(ozellik, su, gozlemler, isil, bugun, eco=()):
     """Susuzluk değerlendirmesi: hangi göstergeye dayandığıyla birlikte.
 
     Döner: (değerlendirme sözlüğü ya da None, uyarı listesi, ek yorum cümleleri)
     """
-    from .ayarlar import ISIL_GUN, ISIL_MIN_KONTRAST, ISIL_MIN_NDVI, TVDI_HAFIF, TVDI_STRES
+    from .ayarlar import ECO_GORELI, ECO_STRES, ISIL_GUN, ISIL_MIN_KONTRAST, ISIL_MIN_NDVI, TVDI_HAFIF, TVDI_STRES
     if su.get("durum") not in ("acil", "yakin", "izle", "iyi"):
         return None, [], []
     bugun_s = bugun.isoformat()
@@ -232,10 +232,34 @@ def susuzluk(ozellik, su, gozlemler, isil, bugun):
                      "izle": f"Stres sınırına {su.get('gun_kaldi')} gün var.",
                      "iyi": "Toprakta yeterli su var."}[d]})
 
-    # 2. Landsat ısıl
+    # 2. Isıl: Landsat (TVDI) ya da ECOSTRESS (hava ve komşu tarlalara göre sıcaklık farkı), hangisi daha yeniyse
     adaylar = [o for o in isil if o.get("tvdi") is not None and _gun(o["t"], bugun_s) <= ISIL_GUN]
-    k = {"ad": "Yaprak sıcaklığı (Landsat ısıl)", "kaynak": "Landsat 8/9 yüzey sıcaklığı, TVDI yöntemi"}
-    if not adaylar:
+    eco_ad = [o for o in eco if o.get("lst") is not None and o.get("dT") is not None and _gun(o["t"], bugun_s) <= ISIL_GUN]
+    k = {"ad": "Yaprak sıcaklığı (ısıl uydu)", "kaynak": "Landsat 8/9 (TVDI yöntemi) ve ECOSTRESS (70 m)"}
+    if eco_ad and (not adaylar or eco_ad[-1]["t"] > adaylar[-1]["t"]):
+        o = eco_ad[-1]
+        nd = o.get("ndvi")
+        gor = o.get("goreli")
+        sic = (f"ECOSTRESS {o['t'][8:10]}.{o['t'][5:7]} saat {o['saat']}: yüzey {o['lst']:.0f} °C, hava {o['hava']:.0f} °C "
+               f"(fark {o['dT']:+.1f})" + (f"; yeşil komşu tarlalardan {gor:+.1f} °C" if gor is not None else ""))
+        if nd is None or nd < ISIL_MIN_NDVI:
+            k.update(durum="veri_yok", tarih=o["t"], deger=sic + (f"; NDVI {nd:.2f}" if nd is not None else ""),
+                     aciklama="Yeşillik azken ölçülen sıcaklık bitkiyi değil toprağı gösterir.")
+        else:
+            # Sabah güneşinde her yüzey havadan ısınabilir; bu yüzden asıl ölçüt yeşil komşu tarlalara göre fark
+            if gor is not None:
+                var = gor >= ECO_GORELI or (o["dT"] >= ECO_STRES and gor >= ECO_GORELI / 2)
+                zay = gor >= ECO_GORELI / 2 or (o["dT"] >= ECO_STRES and gor >= 0.5)
+            else:
+                var = o["dT"] >= ECO_STRES + 2
+                zay = o["dT"] >= ECO_STRES
+            k.update(tarih=o["t"], deger=sic, durum="var" if var else "zayif" if zay else "yok",
+                     aciklama=("Bitki havadan ve komşu tarlalardan belirgin sıcak: terlemesi azalmış, su stresi var."
+                               if var else "Bitki olması gerekenden biraz sıcak: hafif kuruluk." if zay else
+                               "Bitki serin: terleyerek kendini soğutuyor, su alabiliyor."))
+        adaylar = []
+        kanit.append(k)
+    elif not adaylar:
         son_isil = [o for o in isil if o.get("lst") is not None]
         k.update(durum="veri_yok", tarih=son_isil[-1]["t"] if son_isil else None,
                  deger="Son 12 günde kullanılabilir bulutsuz Landsat görüntüsü yok",
@@ -257,7 +281,8 @@ def susuzluk(ozellik, su, gozlemler, isil, bugun):
                                if tv >= TVDI_STRES else
                                "Bitki olması gerekenden biraz sıcak: hafif kuruluk." if tv >= TVDI_HAFIF else
                                "Bitki serin: terleyerek kendini soğutuyor, su alabiliyor."))
-    kanit.append(k)
+    if k not in kanit:
+        kanit.append(k)
 
     # 3 ve 4. Sentinel-2 nem ve yeşillik eğilimi
     temiz = [o for o in gozlemler if o.get("ndvi") is not None]

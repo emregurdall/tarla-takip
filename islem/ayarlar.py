@@ -60,3 +60,8 @@ TVDI_HAFIF = 0.45       # bu ve üstü: hafif kuruluk
 ISIL_MIN_NDVI = 0.35    # tarlada bundan az yeşillik varsa ısıl ölçüm toprağı gösterir, kullanılmaz
 ISIL_MIN_KONTRAST = 4.0 # °C: görüntüde kuru ve ıslak kenar arası bundan azsa (kış, yağış sonrası) kullanılmaz
 ISIL_GUN = 12           # en fazla bu kadar günlük ısıl görüntü değerlendirmeye girer
+
+# ECOSTRESS (70 m, yerel 09–17 geçişleri): yüzey − hava sıcaklığı ve aynı geçişte yeşil komşu tarlalara göre fark (°C)
+ECO_STRES = 4.0
+ECO_HAFIF = 2.0
+ECO_GORELI = 3.0

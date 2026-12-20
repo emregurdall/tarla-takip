@@ -113,7 +113,8 @@ def isle_item(item, alanlar, resim_klasoru, hava_sicakligi):
     sonuc = {}
     with rasterio.Env(GDAL_DISABLE_READDIR_ON_OPEN="EMPTY_DIR", GDAL_HTTP_MAX_RETRY="5", GDAL_HTTP_RETRY_DELAY="3",
                       GDAL_HTTP_MULTIRANGE="YES", GDAL_HTTP_MERGE_CONSECUTIVE_RANGES="YES"):
-        ds = {k: rasterio.open(a[k]["href"] + "?" + tk) for k in ("lwir11", "red", "nir08", "qa_pixel")}
+        bantlar = ("lwir11", "red", "nir08", "qa_pixel") + (("swir16",) if "swir16" in a else ())
+        ds = {k: rasterio.open(a[k]["href"] + "?" + tk) for k in bantlar}
         try:
             ref = ds["lwir11"]
             kb = ref.bounds
@@ -135,6 +136,10 @@ def isle_item(item, alanlar, resim_klasoru, hava_sicakligi):
     nir = ham["nir08"].astype(np.float32) * sr + orr
     with np.errstate(divide="ignore", invalid="ignore"):
         ndvi = np.clip((nir - red) / (nir + red), -1, 1)
+        ndmi = None
+        if "swir16" in ham:
+            sw = ham["swir16"].astype(np.float32) * sr + orr
+            ndmi = np.clip((nir - sw) / (nir + sw), -1, 1)
     qa = ham["qa_pixel"].astype(np.uint32)
     temiz = (((qa >> 6) & 1) == 1) & (((qa >> 7) & 1) == 0) & (((qa >> 3) & 1) == 0) & (((qa >> 4) & 1) == 0) \
         & (((qa >> 1) & 1) == 0) & (qa != 1)
@@ -167,6 +172,8 @@ def isle_item(item, alanlar, resim_klasoru, hava_sicakligi):
         nd = float(np.mean(ndvi[g]))
         lt = float(np.mean(lst[g]))
         kayit.update({"lst": round(lt, 1), "ndvi": round(nd, 3)})
+        if ndmi is not None and np.isfinite(ndmi[g]).any():
+            kayit["ndmi"] = round(float(np.nanmean(ndmi[g])), 3)
         c = poly.centroid
         lon, lat = transform_geom(crs, "EPSG:4326", mapping(c))["coordinates"]
         ta = hava_sicakligi(lat, lon, zaman)

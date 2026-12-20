@@ -30,6 +30,7 @@ UCUS_EN_AZ = 2       # en az bu kadar saat kesintisiz uygun hava
 YAGIS_IYI = 10       # mm; tek günde bu kadar yağış üreyi toprağa indirir
 YAGIS_SOGUK = 6      # mm; soğukta (ort. max < 12 °C) kayıp az olduğundan yeterli
 YAGIS_SEL = 35       # mm; bu kadar yağışta yüzey akışla gübre kaçar
+OLASILIK_ESIK = 0.5  # çoklu tahminde yağış eşiğini geçme olasılığı en az bu kadar olmalı
 
 
 def tur_of(urun):
@@ -384,28 +385,47 @@ def _gun_sec(yontem, kalemler, aralik, hava, su, sulama, toprak, bugun, simdi_sa
     esik = YAGIS_SOGUK if soguk else YAGIS_IYI
     if sulama == "salma" and sula_gun and sula_gun in adaylar:
         return sula_gun, "Salma sulama zamanı geliyor; gübreyi sulamadan hemen önce atın, su toprağa indirir.", pencere[sula_gun]
-    # Yağışlı günü bul, ondan önceki en yakın uygun güne at (en fazla 2 gün önce); yağış öğleden sonraysa aynı gün sabah
+    # Yağışlı günü bul, ondan önceki en yakın uygun güne at (en fazla 2 gün önce); yağış öğleden sonraysa aynı gün sabah.
+    # Yağış günü: çoklu tahminde (4 model) eşiği geçme olasılığı ≥ %50; çoklu tahmin yoksa tek tahmin ≥ eşik.
+    def yagis_olasi(w):
+        o = w.get("olas")
+        px = w.get("p") or 0.0
+        if o:
+            ol = o["p10"] if esik >= 10 else o["p6"]
+            return ol >= OLASILIK_ESIK, ol, max(px, o.get("med") or 0)
+        return px >= esik, None, px
+
+    def yagis_metni(x, px, ol):
+        return (f"{x.strftime('%d.%m')} {_gun_adi(x)} günü ≈{px:g} mm yağış bekleniyor"
+                + (f" (tek seferde ≥{esik} mm olasılığı %{round(ol * 100)})" if ol is not None else ""))
+
     son_gun = max(adaylar) + 3 * GUN
+    en_yuksek = None
     for x in _gunler(min(adaylar), son_gun):
         wx = hava.get(x.isoformat()) or {}
-        px = wx.get("p") or 0.0
-        if px < esik:
+        tamam, ol, px = yagis_olasi(wx)
+        if ol is not None and (en_yuksek is None or ol > en_yuksek[1]):
+            en_yuksek = (x, ol)
+        if not tamam:
             continue
         if px < YAGIS_SEL:
             ilk = _ilk_yagis_saati(wx)
-            pc = ucus_penceresi(wx, once_saat=ilk, bas_saat=simdi_saat + 1 if (x == bugun and simdi_saat is not None) else None) if ilk is not None and ilk >= UCUS_BAS + UCUS_EN_AZ else None
+            pc = ucus_penceresi(wx, once_saat=ilk, bas_saat=simdi_saat + 1 if (x == bugun and simdi_saat is not None) else None) \
+                if ilk is not None and ilk >= UCUS_BAS + UCUS_EN_AZ else None
             once = [t for t in adaylar if x - 2 * GUN <= t < x]
             if pc and not once:
-                return x, (f"Bu gün {px:g} mm yağış bekleniyor, yaklaşık {ilk:02d}:00'te başlıyor; gübreyi yağıştan önce atın."), pc
+                return x, yagis_metni(x, px, ol) + f", yaklaşık {ilk:02d}:00'te başlıyor; gübreyi yağıştan önce atın.", pc
         once = [t for t in adaylar if x - 2 * GUN <= t < x]
         if once:
             t = once[-1]
-            return t, (f"{x.strftime('%d.%m')} {_gun_adi(x)} günü {px:g} mm yağış bekleniyor; gübreyi yağıştan önce atın, "
-                       "yağış toprağa indirir."), pencere[t]
+            return t, yagis_metni(x, px, ol) + "; gübreyi yağıştan önce atın, yağış toprağa indirir.", pencere[t]
     if not ure:
         t = adaylar[0]
         return t, "Bu gübre buharlaşmaya duyarlı değil; yağış beklemek gerekmez.", pencere[t]
-    return None, (f"Önümüzdeki günlerde üreyi toprağa indirecek yağış (tek günde ≥{esik} mm) görünmüyor."), None
+    ek = ""
+    if en_yuksek and en_yuksek[1] >= 0.15:
+        ek = f" En olası gün {en_yuksek[0].strftime('%d.%m')} {_gun_adi(en_yuksek[0])}, olasılık %{round(en_yuksek[1] * 100)}."
+    return None, (f"Önümüzdeki günlerde üreyi toprağa indirecek yağış (tek günde ≥{esik} mm) yeterince olası görünmüyor.{ek}"), None
 
 
 def haftalik(adimlar, hava, p, su, alan_da, bugun, simdi_saat=None, mesgul=()):

@@ -71,6 +71,14 @@ Botta 🌾 Hasat kaydet (tarla → gün → toplam ton ya da "58 römork 9") ya 
 
 Tarlanın tamamında NDRE önceki bulutsuz görüntüye göre 0,05 düşerse ve yeşillik yerindeyse uyarır. Aynı uydu geçişinde diğer tarlalarda da benzer düşüş varsa (ışık/pus etkisi) uyarmaz, yorumda belirtir. Ayrıca tarlanın bir kısmında (en az %3 ve 2 dekar) yeşillik yerindeyken klorofil geri kalanına göre belirgin düşerse bölgesel uyarı verir. Çıkış ve olgunlaşma dönemlerinde uyarmaz.
 
+## Ek veri kaynakları
+
+- **Landsat NDVI:** Landsat ısıl görüntüleriyle gelen kırmızı/yakın kızılötesi bantlardan NDVI ve NDMI; Sentinel-2'nin ±3 gün içinde bulutsuz görüntüsü yoksa boşluğu doldurur. Aynı gün (±1) çiftlerinden Landsat–Sentinel sapması hesaplanıp düzeltilir. Su hesabında (bitki katsayısı) kullanılır, uyarılarda kullanılmaz; grafikte içi boş eşkenar dörtgen.
+- **Yağış olasılığı:** Open-Meteo çoklu tahmin (ECMWF IFS, ECMWF AIFS, ICON, GFS; ~170 üye). Her modelin olasılığı ayrı hesaplanıp ortalanır. Gübre gün seçiminde yağış günü = eşiği (6/10 mm) geçme olasılığı ≥ %50.
+- **NASA ECOSTRESS (70 m):** Uzay İstasyonu ısıl kamerası; yalnız yerel 09–17 gündüz geçişleri. Tarla yüzey sıcaklığı, hava farkı ve aynı geçişte yeşil (NDVI ≥ 0,5) komşu tarlalara göre fark. Susuzluk değerlendirmesinde ısıl gösterge: Landsat ya da ECOSTRESS hangisi daha yeniyse. Komşulara göre +3 °C (ya da hava farkı ≥4 °C ve komşulara göre +1,5 °C) stres.
+- **NASA GPM IMERG:** ≈10 km uydu yağışı (Late, yoksa Early). Geçmiş günlerde su hesabındaki yağış = hava modeli ile uydu yağışının ortalaması.
+- NASA için GitHub gizli değerleri: `EARTHDATA_USER`, `EARTHDATA_PASS` (Earthdata Login; "NASA GESDISC DATA ARCHIVE" ve LP DAAC uygulamaları onaylı olmalı).
+
 ## Kurulum (bir kez)
 
 ### 1. GitHub hesabı ve depo

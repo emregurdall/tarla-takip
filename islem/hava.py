@@ -2,6 +2,7 @@
 import datetime as dt
 import logging
 
+import numpy as np
 import requests
 
 log = logging.getLogger("hava")
@@ -113,3 +114,42 @@ def gunluk(lat, lon, baslangic, bugun, onbellek):
         if t >= baslangic.isoformat():
             sonuc[t] = {**v, "tahmin": t > bugun.isoformat()}
     return dict(sorted(sonuc.items()))
+
+
+ENSEMBLE = "https://ensemble-api.open-meteo.com/v1/ensemble"
+ENSEMBLE_MODELLER = ("ecmwf_ifs025", "ecmwf_aifs025", "icon_seamless", "gfs_seamless")
+
+
+def yagis_olasiligi(lat, lon):
+    """Çoklu tahmin (ensemble): her gün için ≥6 ve ≥10 mm yağış olasılığı (0–1) ve ortanca yağış.
+
+    Dört ayrı hava modelinin (ECMWF IFS, ECMWF AIFS, ICON, GFS) toplam ~170 tahmin üyesi; her modelin
+    olasılığı ayrı hesaplanıp ortalaması alınır (üye sayısı fazla olan model baskın olmasın diye).
+    Dönüş: {tarih: {"p6", "p10", "med", "n_model"}}
+    """
+    modeller = {}
+    for m in ENSEMBLE_MODELLER:
+        try:
+            r = requests.get(ENSEMBLE, params={"latitude": round(lat, 3), "longitude": round(lon, 3), "daily": "precipitation_sum",
+                                               "models": m, "forecast_days": 8, "timezone": "Europe/Istanbul"}, timeout=60)
+            r.raise_for_status()
+            d = r.json().get("daily") or {}
+            uyeler = [k for k in d if k.startswith("precipitation_sum_member")]
+            if len(uyeler) < 5:
+                continue
+            modeller[m] = (d["time"], np.array([[np.nan if x is None else x for x in d[k]] for k in uyeler], dtype=float))
+        except Exception as e:
+            log.info("Ensemble %s alınamadı: %s", m, e)
+    out = {}
+    for m, (zaman, v) in modeller.items():
+        for i, t in enumerate(zaman):
+            s = v[:, i]
+            s = s[np.isfinite(s)]
+            if len(s) < 5:
+                continue
+            o = out.setdefault(t, {"p6": [], "p10": [], "med": []})
+            o["p6"].append(float(np.mean(s >= 6)))
+            o["p10"].append(float(np.mean(s >= 10)))
+            o["med"].append(float(np.median(s)))
+    return {t: {"p6": round(float(np.mean(o["p6"])), 2), "p10": round(float(np.mean(o["p10"])), 2),
+                "med": round(float(np.mean(o["med"])), 1), "n_model": len(o["p6"])} for t, o in out.items()}

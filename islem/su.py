@@ -113,7 +113,9 @@ def bilanco(ozellik, hava, gozlemler, sulamalar, bugun):
         gunler.append({"t": t, "dr": round(dr, 1), "raw": round(raw, 1), "taw": round(taw, 1),
                        "et": round(eta, 2), "et0": w["et0"], "p": yagis, "i": round(i, 1),
                        "kc": round(kc, 2), "kc_k": kaynak, "evre": evre, "tahmin": w["tahmin"],
-                       "tmin": w.get("tmin"), "tmax": w.get("tmax"), "gun": gun})
+                       "tmin": w.get("tmin"), "tmax": w.get("tmax"), "gun": gun,
+                       **({"pm": w["p_model"], "pu": w["p_uydu"]} if w.get("p_uydu") is not None else {}),
+                       **({"olas": w["olas"]} if w.get("olas") else {})})
 
     bugunku = [d for d in gunler if not d["tahmin"]]
     if not bugunku:

@@ -15,7 +15,7 @@ from zoneinfo import ZoneInfo
 import numpy as np
 from shapely.geometry import shape
 
-from . import gubre, hava, landsat, sezon, su, telegram, uydu, yorum
+from . import gubre, hava, landsat, nasa, sezon, su, telegram, uydu, yorum
 from .ayarlar import GERIYE_GUN, SAKLANAN_RESIM, SULAMA_ADI, URUNLER
 
 logging.basicConfig(level=logging.INFO, format="%(asctime)s %(name)s: %(message)s", stream=sys.stdout)
@@ -86,6 +86,14 @@ def alanlari_yukle():
         alanlar.append({"id": aid, "geom": g, "p": p, "ad": p.get("ad") or aid,
                         "hash": hashlib.sha1(json.dumps(g, sort_keys=True).encode()).hexdigest()[:12]})
     return alanlar
+
+
+def _yakin_ndvi(gozlemler, t, gun=10):
+    """t tarihine en yakın (±gun) bulutsuz Sentinel NDVI'si."""
+    g = dt.date.fromisoformat(t)
+    aday = [(abs((dt.date.fromisoformat(o["t"]) - g).days), o["ndvi"]) for o in gozlemler if o.get("ndvi") is not None]
+    aday = [x for x in aday if x[0] <= gun]
+    return min(aday)[1] if aday else None
 
 
 def alan_dekar(geom):
@@ -268,6 +276,77 @@ def main():
         except Exception as e:
             log.exception("Landsat araması başarısız: %s", e)
 
+    # ---------- 2b2. ECOSTRESS (NASA, 70 m yaprak sıcaklığı) ----------
+    eco = oku(os.path.join(SONUC, "ecostress.json"), {})
+    for aid in [k for k in eco if k not in canli]:
+        eco.pop(aid)
+    if alanlar and nasa.kimlik_var():
+        ed = durum.setdefault("ecostress", {"granuller": []})
+        try:
+            sinirlar = [shape(a["geom"]).bounds for a in alanlar]
+            bbox = [min(b[0] for b in sinirlar), min(b[1] for b in sinirlar), max(b[2] for b in sinirlar), max(b[3] for b in sinirlar)]
+            geri = 20 if ed["granuller"] else GERIYE_GUN
+            grl = nasa.ecostress_ara(bbox, bugun - dt.timedelta(days=geri), bugun)
+            log.info("%d gündüz ECOSTRESS geçişi bulundu", len(grl))
+            sicaklik = lambda lat, lon, z: hava.saatlik_sicaklik(lat, lon, z, onbellek)  # noqa: E731
+            for gr in grl:
+                if gr["id"] in ed["granuller"]:
+                    continue
+                if time.time() - baslama > SURE_SINIRI + 12 * 60:
+                    log.warning("Süre sınırı: kalan ECOSTRESS geçişleri bir sonraki çalışmada")
+                    break
+                try:
+                    sonuc = nasa.ecostress_isle(gr, [{"id": a["id"], "geom": a["geom"]} for a in alanlar], sicaklik)
+                except Exception as e:
+                    log.warning("ECOSTRESS %s işlenemedi: %s", gr["id"], e)
+                    continue
+                ed["granuller"] = (ed["granuller"] + [gr["id"]])[-400:]
+                for aid, kayit in sonuc.items():
+                    liste = [o for o in eco.setdefault(aid, []) if o.get("granul") != kayit["granul"]]
+                    liste.append(kayit)
+                    eco[aid] = sorted(liste, key=lambda o: (o["t"], o["saat"]))[-80:]
+                log.info("ECOSTRESS %s: %d tarla", gr["id"], len(sonuc))
+        except Exception as e:
+            log.exception("ECOSTRESS araması başarısız: %s", e)
+    # Aynı geçişte yeşil tarlalara göre ne kadar sıcak (göreli)
+    for aid, liste in eco.items():
+        for o in liste:
+            if o.get("lst") is None or "goreli" in o:
+                continue
+            ndvi_o = _yakin_ndvi(gozlem.get(aid, []), o["t"])
+            o["ndvi"] = ndvi_o
+            diger = [x["lst"] for k, l2 in eco.items() if k != aid for x in l2
+                     if x.get("granul") == o["granul"] and x.get("lst") is not None
+                     and (_yakin_ndvi(gozlem.get(k, []), x["t"]) or 0) >= 0.5]
+            if len(diger) >= 2:
+                o["goreli"] = round(o["lst"] - float(np.median(diger)), 1)
+
+    # Landsat NDVI ile Sentinel boşluklarını doldur (aynı gün çiftlerinden sapma düzeltmesi)
+    ciftler = []
+    for aid, liste in isil.items():
+        s_obs = [o for o in gozlem.get(aid, []) if o.get("ndvi") is not None]
+        for o in liste:
+            if o.get("ndvi") is None or o.get("temiz", 0) < 0.7:
+                continue
+            yakin = [x for x in s_obs if abs((dt.date.fromisoformat(x["t"]) - dt.date.fromisoformat(o["t"])).days) <= 1]
+            if yakin:
+                ciftler.append(o["ndvi"] - yakin[0]["ndvi"])
+    ls_sapma = float(np.median(ciftler)) if len(ciftler) >= 5 else 0.0
+    gozlem_l = {}
+    for aid, liste in isil.items():
+        s_gun = [dt.date.fromisoformat(o["t"]) for o in gozlem.get(aid, []) if o.get("ndvi") is not None]
+        for o in liste:
+            if o.get("ndvi") is None or o.get("temiz", 0) < 0.7:
+                continue
+            g = dt.date.fromisoformat(o["t"])
+            if any(abs((g - x).days) <= 3 for x in s_gun):
+                continue
+            gozlem_l.setdefault(aid, []).append({"t": o["t"], "ndvi": round(o["ndvi"] - ls_sapma, 3),
+                                                 **({"ndmi": o["ndmi"]} if o.get("ndmi") is not None else {}),
+                                                 "kaynak": "landsat"})
+    if ciftler:
+        log.info("Landsat-Sentinel NDVI sapması %.3f (%d çift)", ls_sapma, len(ciftler))
+
     # ---------- 2c. Geçmiş yıllar (Sentinel-2 arşivi) ----------
     if alanlar:
         try:
@@ -292,6 +371,23 @@ def main():
             hava_veri[key] = hava.gunluk(c.y, c.x, bas_t, bugun, onbellek)
         except Exception as e:
             log.warning("Hava verisi alınamadı (%s): %s", key, e)
+            continue
+        hv = hava_veri[key]
+        try:  # uydu yağışı (IMERG): geçmiş günlerde model yağışıyla ortalaması
+            im = nasa.imerg_gunluk(c.y, c.x, max(bas_t, bugun - dt.timedelta(days=45)), bugun - dt.timedelta(days=1), onbellek)
+            for t, mm in im.items():
+                w = hv.get(t)
+                if w and not w.get("tahmin") and w.get("p") is not None:
+                    w["p_model"], w["p_uydu"] = w["p"], mm
+                    w["p"] = round((w["p"] + mm) / 2, 1)
+        except Exception as e:
+            log.warning("IMERG alınamadı: %s", e)
+        try:  # yağış olasılığı (çoklu tahmin)
+            for t, o in hava.yagis_olasiligi(c.y, c.x).items():
+                if t in hv:
+                    hv[t]["olas"] = o
+        except Exception as e:
+            log.warning("Yağış olasılığı alınamadı: %s", e)
     for a in alanlar:
         p = a["p"]
         hv = None
@@ -302,7 +398,7 @@ def main():
             bilanco[a["id"]] = {"durum": "eksik", "neden": "hava"}
             continue
         try:
-            bilanco[a["id"]] = su.bilanco(p, hv or {}, gozlem.get(a["id"], []),
+            bilanco[a["id"]] = su.bilanco(p, hv or {}, sorted(gozlem.get(a["id"], []) + gozlem_l.get(a["id"], []), key=lambda o: o["t"]),
                                           [s for s in tum_sulama if s["alan"] == a["id"]], bugun)
         except Exception as e:
             log.exception("Su bilançosu hatası (%s): %s", a["id"], e)
@@ -376,7 +472,8 @@ def main():
         diger_dre = [v for k, v in dre_gun.get(temiz[-1]["t"] if temiz else "", {}).items() if k != a["id"]]
         yorumlar, uyarilar = yorum.uret(p, b, gozlem.get(a["id"], []), kardes, bugun, diger_dre)
         try:
-            sz, sz_uyari, sz_ek = yorum.susuzluk(p, b, gozlem.get(a["id"], []), isil.get(a["id"], []), bugun)
+            sz, sz_uyari, sz_ek = yorum.susuzluk(p, b, gozlem.get(a["id"], []), isil.get(a["id"], []), bugun,
+                                                 eco.get(a["id"], []))
         except Exception as e:
             log.exception("Susuzluk değerlendirmesi hatası (%s): %s", a["id"], e)
             sz, sz_uyari, sz_ek = None, [], []
@@ -401,6 +498,8 @@ def main():
             "su": b, "yorum": yorumlar, "uyarilar": uyarilar,
             "gozlem": gozlem.get(a["id"], []),
             "isil": isil.get(a["id"], []),
+            "gozlem_l": gozlem_l.get(a["id"], []),
+            "ecostress": eco.get(a["id"], [])[-40:],
             "susuzluk": sz,
             "sezonlar": sezonlar,
             "gecmis_kars": kars,
@@ -485,6 +584,7 @@ def main():
     yaz(os.path.join(SONUC, "isil.json"), isil)
     yaz(os.path.join(SONUC, "gecmis.json"), gecmis)
     yaz(os.path.join(SONUC, "hava_onbellek.json"), onbellek)
+    yaz(os.path.join(SONUC, "ecostress.json"), eco, 1)
     yaz(os.path.join(SONUC, "durum.json"), durum, 1)
     log.info("Bitti (%.0f sn). Yeni görüntülü tarla: %d, gönderilen uyarı: %d",
              time.time() - baslama, len(yeni_goruntu), sum(len(v[1]) for v in gidecek.values()))

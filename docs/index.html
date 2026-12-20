@@ -123,6 +123,8 @@ svg text{fill:var(--soluk);font:12px Barlow,sans-serif}
 .evre.gecti{background:var(--koyu);color:#fff;border-color:var(--koyu)}.evre.gecti small{color:#dfe7e1}
 .gplan td:nth-child(2){white-space:normal}
 .karisim{--d:#2f9e57;margin-top:10px}.karisim ul{margin:4px 0 6px;padding-left:18px;font-size:14px}.karisim li{margin:3px 0}
+.isaret .eskenar::before{content:"";display:inline-block;width:8px;height:8px;border:2px solid #1a9850;transform:rotate(45deg);margin-right:6px;vertical-align:middle}
+.eco td:nth-child(n+2){text-align:right}
 .tank{border-top:1px solid var(--cizgi);padding:8px 0}.tank .tad{display:inline;margin:0}
 .satir-kutu{display:flex!important;align-items:center;gap:8px;color:var(--ink)!important}.satir-kutu input{min-height:0!important;width:20px;height:20px}
 .damla-alan{border:1px solid var(--cizgi);border-radius:10px;padding:8px 10px;display:grid;gap:8px}.damla-alan legend{font-size:13px;color:var(--soluk);padding:0 4px}.gplan td:last-child{text-align:left;white-space:nowrap}
@@ -434,16 +436,17 @@ function detay(){
 
     <h3>Bitki gelişimi</h3>
     <svg class="gr" id="g1" height="210" role="img" aria-label="NDVI ve NDMI zaman grafiği"></svg>
-    <div class="isaret"><span style="--r:#1a9850">NDVI (yeşillik)</span><span style="--r:var(--mavi)">NDMI (yaprak nemi)</span><span style="--r:#8e44ad">NDRE (klorofil)</span><span style="--r:#9aa39d">Bulutlu geçiş</span></div>
+    <div class="isaret"><span style="--r:#1a9850">NDVI (yeşillik)</span><span style="--r:var(--mavi)">NDMI (yaprak nemi)</span><span style="--r:#8e44ad">NDRE (klorofil)</span><span style="--r:#9aa39d">Bulutlu geçiş</span><span class="eskenar">Landsat (Sentinel bulutluyken)</span></div>
 
-    <h3>Yaprak sıcaklığı (Landsat)</h3>
+    <h3>Yaprak sıcaklığı (Landsat ve ECOSTRESS)</h3>
     <svg class="gr" id="g3" height="170" role="img" aria-label="Landsat ısıl stres indeksi grafiği"></svg>
-    <div class="isaret"><span style="--r:#d6604d">TVDI (0 serin, 1 kuru)</span><span style="--r:#d7301f">0,6 stres sınırı</span><span style="--r:#9aa39d">Bulutlu / ölçülemedi</span></div>
+    <div class="isaret"><span style="--r:#d6604d">Landsat TVDI (0 serin, 1 kuru)</span><span style="--r:#d7301f">0,6 stres sınırı</span><span style="--r:#9aa39d">Bulutlu / ölçülemedi</span></div>
+    ${ecoBolumu(t)}
 
     <h3>Toprak suyu</h3>
     ${su.gunler?`<svg class="gr" id="g2" height="230" role="img" aria-label="Topraktaki kullanılabilir su grafiği"></svg>
     <div class="isaret"><span style="--r:#2f9e57">Kullanılabilir su</span><span style="--r:#d7301f">Sulama sınırı</span><span style="--r:#4f8fd0">Yağış</span><span style="--r:#1fa3a3">Sulama</span></div>
-    <p class="alt">Son 7 gün: ${su.et_7} mm tüketim, ${su.yagis_7} mm yağış. Kesik çizgi hava tahminine göre önümüzdeki 7 gün. Bitki katsayısı ${su.kc} (${su.kc_k==='uydu'?'uydudan':'ürün tablosundan'}).</p>`
+    <p class="alt">Son 7 gün: ${su.et_7} mm tüketim, ${su.yagis_7} mm yağış${su.gunler.some(d=>d.pu!=null)?' (geçmiş günlerde hava modeli ile NASA uydu yağışının ortalaması)':''}. Kesik çizgi hava tahminine göre önümüzdeki 7 gün. Bitki katsayısı ${su.kc} (${su.kc_k==='uydu'?'uydudan':'ürün tablosundan'}).</p>`
     :'<p class="alt">Ürün, ekim tarihi ve sezon bilgisi olunca hesaplanır.</p>'}
 
     <h3>Geçmiş yıllar</h3>
@@ -607,6 +610,14 @@ function grafikIsil(t){
   }
   el.innerHTML=s;
 }
+function ecoBolumu(t){
+  const e=(t.s?.ecostress||[]).filter(o=>o.lst!=null).slice(-8).reverse();
+  if(!e.length) return '<p class="alt">ECOSTRESS (70 m, Uzay İstasyonu): bu tarla için henüz bulutsuz gündüz ölçümü yok. Geçişler düzensizdir; kışın seyrek.</p>';
+  return `<div class="scroll"><table class="sezon eco"><thead><tr><th>ECOSTRESS</th><th>Yüzey</th><th>Hava farkı</th><th>Yeşil komşulara göre</th></tr></thead><tbody>${e.map(o=>`<tr>
+    <td>${uzun(o.t).slice(0,5)} ${esc(o.saat)}</td><td>${o.lst.toFixed(0)} °C</td><td>${o.dT!=null?(o.dT>0?'+':'')+o.dT.toFixed(1)+' °C':'—'}</td>
+    <td>${o.goreli!=null?`<b style="color:${o.goreli>=3?'#d7301f':o.goreli>=1.5?'#ee7d1a':'inherit'}">${(o.goreli>0?'+':'')+o.goreli.toFixed(1)} °C</b>`:'—'}</td></tr>`).join('')}</tbody></table></div>
+    <p class="alt">ECOSTRESS: Uzay İstasyonu'ndaki ısıl kamera (70 m). Asıl ölçüt aynı geçişte yeşil komşu tarlalara göre fark: +3 °C ve üstü su stresi işaretidir.</p>`;
+}
 const TUR = {kis:'Kış tahılı', yaz:'Yaz ürünü', diger:'Diğer'};
 const SEZ_URUN = {bugday:'Buğday', arpa:'Arpa', misir:'Mısır', yonca:'Yonca', diger:'Diğer', yok:'Sezon yok / hatalı'};
 function sezonDuz(t, x){ // senin girdiğin son bilgi (sezonlar.json), hesaplama sonucundan önce gelir
@@ -685,7 +696,7 @@ function eksen(x0,x1,W,H,ml,mr,mb,ust){
 function grafikIndeks(t){
   const el=$('#g1'); if(!el) return;
   const W=el.clientWidth||400, H=210, ml=34, mr=8, mt=8, mb=22;
-  const gz=t.s?.gozlem||[]; const tz=gz.filter(o=>o.ndvi!=null);
+  const gz=t.s?.gozlem||[]; const tz=gz.filter(o=>o.ndvi!=null); const gl=(t.s?.gozlem_l||[]).filter(o=>gz.length && o.t>=gz[0].t);
   if(!gz.length){ el.innerHTML=`<text x="0" y="20">Henüz gözlem yok.</text>`; return }
   let x0=Date.parse(gz[0].t), x1=Math.max(Date.parse(gz.at(-1).t), Date.parse(S.veri?.bugun||bugun()));
   if(x1-x0<20*864e5) x0=x1-20*864e5;
@@ -699,6 +710,7 @@ function grafikIndeks(t){
   if(tzr.length>1) s+=`<path d="${tzr.map((o,i)=>`${i?'L':'M'}${X(Date.parse(o.t)).toFixed(1)},${Y(o.ndre).toFixed(1)}`).join('')}" fill="none" stroke="#8e44ad" stroke-width="2" stroke-dasharray="2 3"/>`;
   s+=`<path d="${yol('ndvi')}" fill="none" stroke="#1a9850" stroke-width="2.5"/>`;
   for(const o of gz) if(o.ndvi==null) s+=`<line x1="${X(Date.parse(o.t))}" x2="${X(Date.parse(o.t))}" y1="${H-mb-8}" y2="${H-mb}" stroke="#9aa39d" stroke-width="2"/>`;
+  for(const o of gl) s+=`<rect x="${X(Date.parse(o.t))-4.5}" y="${Y(o.ndvi)-4.5}" width="9" height="9" fill="#fff" stroke="#1a9850" stroke-width="2" transform="rotate(45 ${X(Date.parse(o.t))} ${Y(o.ndvi)})"><title>${uzun(o.t)}: Landsat NDVI ${o.ndvi.toFixed(2)}${o.ndmi!=null?`, NDMI ${o.ndmi.toFixed(2)}`:''} (Sentinel bulutluyken; su hesabında kullanılır, uyarılarda kullanılmaz)</title></rect>`;
   for(const o of tz){ const se=o.t===S.tarih; s+=`<circle cx="${X(Date.parse(o.t))}" cy="${Y(o.ndvi)}" r="${se?7:4.5}" fill="${se?'#fff':'#1a9850'}" stroke="#1a9850" stroke-width="${se?3:1}" ${o.sinir?`data-tarih="${o.t}" style="cursor:pointer"`:''}><title>${uzun(o.t)}: NDVI ${o.ndvi.toFixed(2)}, NDMI ${o.ndmi.toFixed(2)}${o.ndre!=null?`, NDRE ${o.ndre.toFixed(2)}`:''}${o.zayif?`, zayıf alan %${Math.round(o.zayif*100)}`:''}</title></circle>`}
   el.innerHTML=s;
 }
@@ -716,7 +728,7 @@ function grafikSu(su){
   for(let v=0; v<=ust; v+= ust>150?50:25) s+=`<line x1="${ml}" x2="${W-mr}" y1="${Y(v)}" y2="${Y(v)}" stroke="currentColor" opacity="${v?0.08:0.25}"/><text x="2" y="${Y(v)+4}">${v}</text>`;
   const bw=Math.max(2,(W-ml-mr)/g.length*0.7);
   for(const d of g){ const x=X(Date.parse(d.t));
-    if(d.p>0) s+=`<rect x="${x-bw/2}" y="${H-mb-B(d.p)}" width="${bw}" height="${B(d.p)}" fill="#4f8fd0" opacity="${d.tahmin?0.45:0.85}"><title>${uzun(d.t)} yağış ${d.p} mm</title></rect>`;
+    if(d.p>0) s+=`<rect x="${x-bw/2}" y="${H-mb-B(d.p)}" width="${bw}" height="${B(d.p)}" fill="#4f8fd0" opacity="${d.tahmin?0.45:0.85}"><title>${uzun(d.t)} yağış ${d.p} mm${d.pu!=null?` (hava modeli ${d.pm}, uydu ${d.pu} mm; ortalaması)`:''}${d.olas?` · ≥10 mm olasılığı %${Math.round(d.olas.p10*100)}`:''}</title></rect>`;
     if(d.i>0) s+=`<rect x="${x-bw/2}" y="${H-mb-B(d.i)}" width="${bw}" height="${B(d.i)}" fill="#1fa3a3"><title>${uzun(d.t)} sulama ${d.i} mm</title></rect>`;
   }
   const P=(arr,k)=>arr.map((d,i)=>`${i?'L':'M'}${X(Date.parse(d.t)).toFixed(1)},${Y(k(d)).toFixed(1)}`).join('');
