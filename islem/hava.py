@@ -12,9 +12,25 @@ ARSIV = "https://archive-api.open-meteo.com/v1/archive"
 ALANLAR = "et0_fao_evapotranspiration,precipitation_sum,temperature_2m_min,temperature_2m_max,wind_speed_10m_max"
 
 
+def _get(url, params, deneme=3):
+    """Geçici zaman aşımı ve sunucu hatalarında birkaç kez dener."""
+    import time
+    for k in range(deneme):
+        try:
+            r = requests.get(url, params=params, timeout=60)
+            if r.status_code >= 500 and k < deneme - 1:
+                raise requests.HTTPError(f"{r.status_code}")
+            r.raise_for_status()
+            return r
+        except (requests.Timeout, requests.ConnectionError, requests.HTTPError) as e:
+            if k == deneme - 1 or (isinstance(e, requests.HTTPError) and e.response is not None and e.response.status_code < 500):
+                raise
+            log.info("Open-Meteo yeniden deneniyor (%s)", e)
+            time.sleep(5 * (k + 1))
+
+
 def _cek(url, params):
-    r = requests.get(url, params=params, timeout=60)
-    r.raise_for_status()
+    r = _get(url, params)
     r_json = r.json()
     d = r_json["daily"]
     out = {}
@@ -130,7 +146,7 @@ def yagis_olasiligi(lat, lon):
     modeller = {}
     for m in ENSEMBLE_MODELLER:
         try:
-            r = requests.get(ENSEMBLE, params={"latitude": round(lat, 3), "longitude": round(lon, 3), "daily": "precipitation_sum",
+            r = _get(ENSEMBLE, deneme=2, params={"latitude": round(lat, 3), "longitude": round(lon, 3), "daily": "precipitation_sum",
                                                "models": m, "forecast_days": 8, "timezone": "Europe/Istanbul"}, timeout=60)
             r.raise_for_status()
             d = r.json().get("daily") or {}
