@@ -86,11 +86,11 @@ def alanlari_yukle():
 
 def alan_dekar(geom):
     """Yaklaşık alan (dekar), enlem-boylamdan yerel metreye çevirerek."""
-    from shapely.ops import transform
+    import shapely
     g = shape(geom)
     c = g.centroid
-    kx, ky = 111320 * np.cos(np.radians(c.y)), 110540
-    return transform(lambda x, y, z=None: ((x - c.x) * kx, (y - c.y) * ky), g).area / 1000
+    olcek = np.array([111320 * np.cos(np.radians(c.y)), 110540])
+    return shapely.transform(g, lambda xy: (xy - [c.x, c.y]) * olcek).area / 1000
 
 
 def site_adresi():
