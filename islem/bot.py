@@ -354,6 +354,14 @@ class Bot:
                 return telegram.gonder(self.token, cid, "Anlayamadım. Toplam tonu yaz (örn. <code>520</code>) ya da römorkla "
                                        "(örn. <code>58 römork 9</code>). Bilmiyorsan <code>yok</code> yaz.")
             # başka bir komut yazıldı: hasat beklemesini bırak, komutu işle
+        if bek and bek[0] == "y" and re.fullmatch(r"\d+([.,]\d+)?", n):
+            mm = float(n.replace(",", "."))
+            if not 0 <= mm <= 400:
+                self.bekleyen[cid] = bek
+                return telegram.gonder(self.token, cid, "0–400 mm arasında bir sayı yaz.")
+            self.kayit_ekle("tg_yagis.json", [{"t": bek[1], "mm": mm, "kaynak": "telegram", "u": up["update_id"]}],
+                            f"Telegram: {bek[1]} yağış {mm:g} mm")
+            return telegram.gonder(self.token, cid, f"✅ {bek[1][8:10]}.{bek[1][5:7]} için {sayi(mm)} mm kaydedildi; su hesabı birkaç dakika içinde yenilenir.")
         if bek and bek[0] == "hr" and re.fullmatch(r"\d+([.,]\d+)?", n):
             a = self.alan(bek[1])
             birim = float(n.replace(",", "."))
@@ -432,6 +440,15 @@ class Bot:
 
         if p[0] == "x":
             return goster("Kapatıldı.")
+        if p[0] == "y":  # yağış sorusu: y:<tarih>:<u|m|o|b|?>
+            t = p[1]
+            if p[2] == "?":
+                self.bekleyen[cid] = ("y", t)
+                return goster(f"🌧 {t[8:10]}.{t[5:7]} için ölçtüğün yağışı mm olarak yaz (örn. 35).")
+            adi = {"u": "uydunun ölçtüğü miktar", "m": "hava modelinin miktarı", "o": "ikisinin ortalaması",
+                   "b": "ikisinin ortalaması (bilinmiyor)"}[p[2]]
+            self.kayit_ekle("tg_yagis.json", [{"t": t, "secim": p[2], "kaynak": "telegram", "u": uid}], f"Telegram: {t} yağış cevabı")
+            return goster(f"✅ Teşekkürler. {t[8:10]}.{t[5:7]} için {adi} kullanılacak; su hesabı birkaç dakika içinde yenilenir.")
         if p[0] in ("g", "s", "h") and len(p) == 1:
             return goster(*self.tarla_menusu(p[0]))
         a = self.alan(p[1])

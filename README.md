@@ -77,6 +77,7 @@ Tarlanın tamamında NDRE önceki bulutsuz görüntüye göre 0,05 düşerse ve 
 - **Yağış olasılığı:** Open-Meteo çoklu tahmin (ECMWF IFS, ECMWF AIFS, ICON, GFS; ~170 üye). Her modelin olasılığı ayrı hesaplanıp ortalanır. Gübre gün seçiminde yağış günü = eşiği (6/10 mm) geçme olasılığı ≥ %50.
 - **NASA ECOSTRESS (70 m):** Uzay İstasyonu ısıl kamerası; yalnız yerel 09–17 gündüz geçişleri. Tarla yüzey sıcaklığı, hava farkı ve aynı geçişte yeşil (NDVI ≥ 0,5) komşu tarlalara göre fark. Susuzluk değerlendirmesinde ısıl gösterge: Landsat ya da ECOSTRESS hangisi daha yeniyse. Komşulara göre +3 °C (ya da hava farkı ≥4 °C ve komşulara göre +1,5 °C) stres.
 - **NASA GPM IMERG:** ≈10 km uydu yağışı (Late, yoksa Early). Geçmiş günlerde su hesabındaki yağış = hava modeli ile uydu yağışının ortalaması.
+- **Yağış sorusu:** Son 7 günde bir gün model ile uydu yağışı en az 15 mm ve 3 kat farklıysa bot düğmelerle sorar (çok / az / arada / bilmiyorum / mm yaz). Cevap o günün yağışını belirler (`docs/sonuc/tg_yagis.json`).
 - NASA için GitHub gizli değerleri: `EARTHDATA_USER`, `EARTHDATA_PASS` (Earthdata Login; "NASA GESDISC DATA ARCHIVE" ve LP DAAC uygulamaları onaylı olmalı).
 
 ## Kurulum (bir kez)

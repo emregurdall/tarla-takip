@@ -126,6 +126,9 @@ def main():
     sulamalar = oku(os.path.join(VERI, "sulamalar.json"), [])
     tg_sulamalar = oku(os.path.join(SONUC, "tg_sulamalar.json"), [])
     gubreler = oku(os.path.join(VERI, "gubreler.json"), [])
+    # Uydu ile model yağışı çok farklıyken senin cevabın (bot): {tarih: {"secim": u|m|o|b, "mm": sayı}}
+    yagis_cevap = {r["t"]: r for r in oku(os.path.join(SONUC, "tg_yagis.json"), []) if r.get("t")}
+    yagis_soru = {}
     tg_gubreler = oku(os.path.join(SONUC, "tg_gubreler.json"), [])
     token = os.environ.get("TELEGRAM_TOKEN", "").strip()
     chat_id = (os.environ.get("TELEGRAM_CHAT_ID", "").strip() or durum.get("chat_id")
@@ -380,6 +383,22 @@ def main():
                 if w and not w.get("tahmin") and w.get("p") is not None:
                     w["p_model"], w["p_uydu"] = w["p"], mm
                     w["p"] = round((w["p"] + mm) / 2, 1)
+                    pm = w["p_model"]
+                    if (max(pm, mm) >= YAGIS_SORU_MM and abs(pm - mm) >= YAGIS_SORU_MM
+                            and max(pm, mm) >= 3 * max(min(pm, mm), 1) and t >= (bugun - dt.timedelta(days=7)).isoformat()):
+                        o = yagis_soru.get(t)
+                        if not o or abs(pm - mm) > abs(o["pm"] - o["pu"]):
+                            yagis_soru[t] = {"pm": pm, "pu": mm}
+            for t, w in hv.items():  # senin cevabın her şeyden önce gelir
+                r = yagis_cevap.get(t)
+                if not r or w.get("tahmin"):
+                    continue
+                if r.get("mm") is not None:
+                    w["p"], w["p_kaynak"] = float(r["mm"]), "sen"
+                elif r.get("secim") == "u" and w.get("p_uydu") is not None:
+                    w["p"], w["p_kaynak"] = w["p_uydu"], "uydu"
+                elif r.get("secim") == "m" and w.get("p_model") is not None:
+                    w["p"], w["p_kaynak"] = w["p_model"], "model"
         except Exception as e:
             log.warning("IMERG alınamadı: %s", e)
         try:  # yağış olasılığı (çoklu tahmin)
@@ -550,6 +569,7 @@ def main():
                         gonderilen[f"{aid}|{u['anahtar']}"] = bugun.isoformat()
             if mesai:
                 gubre_bildir(token, chat_id, alanlar, gubre_sonuc, durum, bugun, adres)
+                yagis_sor(token, chat_id, yagis_soru, yagis_cevap, durum)
         except Exception as e:
             log.warning("Telegram'a gönderilemedi: %s", e)
     if gidecek and not (token and chat_id):
@@ -588,6 +608,33 @@ def main():
     yaz(os.path.join(SONUC, "durum.json"), durum, 1)
     log.info("Bitti (%.0f sn). Yeni görüntülü tarla: %d, gönderilen uyarı: %d",
              time.time() - baslama, len(yeni_goruntu), sum(len(v[1]) for v in gidecek.values()))
+
+
+YAGIS_SORU_MM = 15  # model ile uydu en az bu kadar (ve 3 kat) farklıysa sor
+
+
+def yagis_sor(token, chat_id, sorular, cevaplar, durum):
+    """Uydu ile hava modeli bir günün yağışında çok farklıysa düğmelerle sor (her gün için bir kez)."""
+    soruldu = durum.setdefault("yagis_soruldu", [])
+    for t in sorted(sorular):
+        if t in cevaplar or t in soruldu:
+            continue
+        o = {k: round(v, 1) for k, v in sorular[t].items()}
+        f = lambda x: f"{x:g}".replace(".", ",")  # noqa: E731
+        g = dt.date.fromisoformat(t)
+        gun = ["Pazartesi", "Salı", "Çarşamba", "Perşembe", "Cuma", "Cumartesi", "Pazar"][g.weekday()]
+        metin = (f"🌧 <b>{g.strftime('%d.%m')} {gun}</b> tarlalarda ne kadar yağdı?\n"
+                 f"Hava modeli ≈{f(o['pm'])} mm, NASA uydusu ≈{f(o['pu'])} mm diyor. Şu an ikisinin ortalaması "
+                 f"(≈{f(round((o['pm'] + o['pu']) / 2))} mm) kullanılıyor; senin gözlemin su hesabını düzeltir.")
+        kl = {"inline_keyboard": [
+            [{"text": f"Çok yağdı (≈{f(max(o['pu'], o['pm']))} mm)", "callback_data": f"y:{t}:{'u' if o['pu'] > o['pm'] else 'm'}"}],
+            [{"text": f"Az yağdı (≈{f(min(o['pu'], o['pm']))} mm)", "callback_data": f"y:{t}:{'m' if o['pu'] > o['pm'] else 'u'}"}],
+            [{"text": "Arada bir yerde", "callback_data": f"y:{t}:o"}, {"text": "Bilmiyorum", "callback_data": f"y:{t}:b"}],
+            [{"text": "✏️ Ölçtüm, mm yazacağım", "callback_data": f"y:{t}:?"}]]}
+        telegram.gonder(token, chat_id, metin, kl)
+        soruldu.append(t)
+        del soruldu[:-60]
+        break  # her çalışmada en fazla bir soru
 
 
 def gubre_bildir(token, chat_id, alanlar, gubre_sonuc, durum, bugun, adres):
