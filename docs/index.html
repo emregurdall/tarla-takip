@@ -121,7 +121,10 @@ svg text{fill:var(--soluk);font:12px Barlow,sans-serif}
 .evreler{display:flex;flex-wrap:wrap;gap:6px;margin:4px 0 10px}
 .evre{border:1px solid var(--cizgi);border-radius:99px;padding:2px 10px;font-size:13px}.evre small{color:var(--soluk)}
 .evre.gecti{background:var(--koyu);color:#fff;border-color:var(--koyu)}.evre.gecti small{color:#dfe7e1}
-.gplan td:nth-child(2){white-space:normal}.gplan td:last-child{text-align:left;white-space:nowrap}
+.gplan td:nth-child(2){white-space:normal}
+.karisim{--d:#2f9e57;margin-top:10px}.karisim ul{margin:4px 0 6px;padding-left:18px;font-size:14px}.karisim li{margin:3px 0}
+.tank{border-top:1px solid var(--cizgi);padding:8px 0}.tank .tad{display:inline;margin:0}
+.damla-alan{border:1px solid var(--cizgi);border-radius:10px;padding:8px 10px;display:grid;gap:8px}.damla-alan legend{font-size:13px;color:var(--soluk);padding:0 4px}.gplan td:last-child{text-align:left;white-space:nowrap}
 </style>
   <section id="panel" aria-live="polite"><p>Yükleniyor…</p></section>
 </main>
@@ -474,8 +477,8 @@ function gubreBolumu(t){
   }
   const h=g.bu_hafta||{};
   let kutu;
-  if(h.karar==='uygula') kutu=`<div class="kutu gubre-kutu"><b>${gunAdi(h.gun)} ${uzun(h.gun)}</b><span class="gsatir">${esc(h.adim)}: ${h.kalemler.map(kalemMetni).join(', ')}</span>
-      <span class="gsatir">${esc(h.neden)}</span>${h.uygulama?`<small>${esc(h.uygulama)}</small>`:''}${h.not?`<small>${esc(h.not)}</small>`:''}${h.engel?`<small>${esc(h.engel)}</small>`:''}</div>`;
+  if(h.karar==='uygula') kutu=`<div class="kutu gubre-kutu"><b>${gunAdi(h.gun)} ${uzun(h.gun)}${h.saat?` · ${esc(h.saat)}`:''}</b><span class="gsatir">${esc(h.adim)}: ${h.kalemler.map(kalemMetni).join(', ')}</span>
+      <span class="gsatir">${esc(h.neden)}</span>${h.uygulama?`<small>${esc(h.uygulama)}</small>`:''}${h.not?`<small>${esc(h.not)}</small>`:''}${h.engel?`<small>${esc(h.engel)}</small>`:''}</div>${karisimKutusu(h.karisim)}`;
   else if(h.karar==='bekle') kutu=`<div class="kutu durum-izle"><b>Bu hafta: bekle</b><span class="gsatir">${esc(h.adim)}: ${h.kalemler.map(kalemMetni).join(', ')}</span>
       <span class="gsatir">${esc(h.neden)}</span>${h.alternatif?`<span class="gsatir">${esc(h.alternatif.metin)}</span>`:''}${h.engel?`<small>${esc(h.engel)}</small>`:''}</div>`;
   else kutu=`<div class="kutu durum-iyi"><b>${h.karar==='tamam'?'Plan tamamlandı':'Bu hafta gübre yok'}</b><span class="gsatir">${esc(h.metin||'')}</span></div>`;
@@ -495,6 +498,22 @@ function gubreBolumu(t){
     ${g.notlar?.length?`<ul class="yorum">${g.notlar.map(n=>`<li>${esc(n)}</li>`).join('')}</ul>`:''}
     <h3 style="font-size:18px">Gübre kayıtları</h3>
     ${kayHtml}${btn}`;
+}
+function karisimKutusu(k){
+  if(!k) return '';
+  return `<div class="kutu karisim">
+    ${k.birlikte?`<b>Aynı tankta karıştırılabilir</b><ul>${k.nedenler.map(n=>`<li>${esc(n)}</li>`).join('')}</ul>`:'<b>Tank planı</b>'}
+    ${k.kural?`<small>${esc(k.kural)}</small>`:''}
+    ${(k.tanklar||[]).map(t=>`<div class="tank"><b>Tank ${t.no}</b> <small class="tad">${esc(t.ad)}</small>
+      <span class="gsatir">${t.dolum_kalemler.map(x=>`${x.kg} kg ${esc(x.ad)}`).join(' + ')} + <b>${t.su_l} L su</b>${t.dolum>1?` · ${t.dolum} kez doldurun`:''}</span>
+      <small>${esc(t.sira)}</small></div>`).join('')}
+    ${k.bolundu?`<small>${esc(k.bolundu)}</small>`:''}
+    ${k.soguk&&k.tanklar?.length?'<small>Su miktarları soğuk su için hesaplandı; soğuk su gübreyi daha az çözer.</small>':''}
+    ${(k.ayar?.satirlar||[]).map(x=>`<small>⚙️ ${esc(x)}</small>`).join('')}
+    ${k.ayar?.eksik?.length?`<small>Enjeksiyon süresini ve sulama suyundaki derişimi hesaplayabilmem için "Bilgileri düzenle"de ${esc(k.ayar.eksik.join(' ve '))} gir.</small>`:''}
+    ${k.kavanoz?`<small>${esc(k.kavanoz)}</small>`:''}
+    ${(k.ayri||[]).map(a=>`<span class="gsatir">⚠️ <b>Ayrı sulamada${a.gun?` (${uzun(a.gun)})`:''}:</b> ${a.kalemler.map(kalemMetni).join(', ')}</span><small>${esc(a.neden||'')}</small>`).join('')}
+  </div>`;
 }
 function gubreFormu(t, tamam){
   const h=t.s?.gubre?.bu_hafta||{};
@@ -699,10 +718,16 @@ function bilgiFormu(t, geom){
     <label>Toprak${secim('toprak', TOPRAK, p.toprak||'tinli')}</label>
     <label>Su tutma kapasitesi, mm/m (toprak analizin varsa; boşsa toprak türüne göre)<input type="number" name="su_tutma" min="30" max="300" step="1" inputmode="numeric" value="${esc(p.su_tutma||'')}" placeholder="${{kumlu:70,tinli:150,killi_tinli:170,killi:190}[p.toprak||'tinli']}"></label>
     ${p.toprak_not?`<p class="alt">${esc(p.toprak_not)}</p>`:''}
+    <fieldset class="damla-alan"><legend>Damla gübreleme ayarı için (yalnızca damla tarlalar)</legend>
+      <label>Bir sektörün (aynı anda sulanan kısım) debisi, m³/saat<input type="number" name="damla_debi" min="1" max="2000" step="0.1" inputmode="decimal" value="${esc(p.damla_debi||'')}"></label>
+      <label>Tarla kaç sektörde (parçada) sulanıyor<input type="number" name="sektor" min="1" max="50" step="1" inputmode="numeric" value="${esc(p.sektor||'')}"></label>
+      <label>Gübre enjeksiyon debisi, litre/saat<input type="number" name="enjektor" min="10" max="5000" step="1" inputmode="numeric" value="${esc(p.enjektor||'')}"></label>
+    </fieldset>
     <label>Hasat tarihi (hasat edince gir; boşsa tahmin edilir)<input type="date" name="hasat" value="${esc(p.hasat||'')}"></label>
     <div class="btns"><button value="iptal" formnovalidate>Vazgeç</button><button class="ana-btn" value="tamam">Kaydet</button></div>`,
   async fd=>{
-    const yeni={ad:fd.get('ad').trim(), urun:fd.get('urun')||null, ekim:fd.get('ekim')||null, sulama:fd.get('sulama'), toprak:fd.get('toprak'), hasat:fd.get('hasat')||null, amac:fd.get('amac'), su_tutma:fd.get('su_tutma')?Number(fd.get('su_tutma')):null};
+    const yeni={ad:fd.get('ad').trim(), urun:fd.get('urun')||null, ekim:fd.get('ekim')||null, sulama:fd.get('sulama'), toprak:fd.get('toprak'), hasat:fd.get('hasat')||null, amac:fd.get('amac'),
+      damla_debi:fd.get('damla_debi')?Number(fd.get('damla_debi')):null, sektor:fd.get('sektor')?Number(fd.get('sektor')):null, enjektor:fd.get('enjektor')?Number(fd.get('enjektor')):null, su_tutma:fd.get('su_tutma')?Number(fd.get('su_tutma')):null};
     if(yeni.urun && !yeni.ekim){ bildir('Ürün seçtiysen ekim tarihini de gir.'); return false }
     const id = t?.id || 't'+Date.now().toString(36);
     S.fc = await GH.degistir('docs/veri/alanlar.geojson', fc=>{

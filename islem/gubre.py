@@ -5,8 +5,10 @@ bitki dönemi (ekimden beri sıcaklık toplamı, uydu ile çıkış düzeltmesi)
 bu hafta ne, ne kadar, hangi gün (yağış, rüzgar, toprak doluluğu, sulama zamanına göre).
 """
 import datetime as dt
+import math
 import statistics
 
+from . import gubre_karisim as karisim
 from .gubre_ayar import (AYLIK_ORTALAMA, AZOTLU, DAMLA_BOLUM, EVRE_ADI, MISIR_EVRE, PLANLAR, SU_ANALIZI_VAR,
                          TAHIL_EVRE, TARLA_ANALIZ, TORBA, URUNLER, ARPA_ORANI)
 
@@ -192,7 +194,9 @@ def adimlari_kur(plan, evre, kayitlar, bugun, ayar, yontem="serpme"):
                 return a["n_plan"] + a["tasinan_n"] - a["n_verilen"]
             return sum(k["plan"] - k["verilen"] for k in a["kalemler"] if k["urun"] == u)
 
-        sec = next((a for a in aday if kalan(a) > 0.05 and (a["son"] is None or a["son"] + dt.timedelta(days=10) >= t)), aday[-1])
+        icinde = [a for a in aday if kalan(a) > 0.05 and a["bas"] and a["bas"] <= t and (a["son"] is None or t <= a["son"])]
+        sec = icinde[0] if icinde else next(
+            (a for a in aday if kalan(a) > 0.05 and (a["son"] is None or a["son"] + dt.timedelta(days=10) >= t)), aday[-1])
         if azot:
             sec["n_verilen"] += _n(u, kg)
             sec.setdefault("kayit", []).append(r)
@@ -432,14 +436,34 @@ def haftalik(adimlar, hava, p, su, alan_da, bugun, simdi_saat=None):
         doz.append({**k, "kg": _yuvarla(kg, 0.5 if kg >= 2 else 0.1)})
 
     bas = max(bugun, aktif["bas"])
-    if yontem == "damla" and aktif.get("kayit"):  # damlada iki uygulama arası en az 7 gün
-        bas = max(bas, max(dt.date.fromisoformat(r["t"]) for r in aktif["kayit"]) + dt.timedelta(days=7))
+    if yontem == "damla" and aktif.get("kayit"):
+        son_kayit = max(dt.date.fromisoformat(r["t"]) for r in aktif["kayit"])
+        hic = [d for d in doz if d.get("verilen", 0) <= 0.05]
+        if hic:  # bu dönemde hiç verilmemiş gübre (örn. ayrı depoda verilecek olan): ertesi günden itibaren
+            doz = hic
+            bas = max(bas, son_kayit + GUN)
+        else:  # aynı gübrenin kalanı: en az 4 gün sonra
+            bas = max(bas, son_kayit + dt.timedelta(days=4))
         if bas > hafta_son:
             return {"karar": "yok", "adim": aktif["ad"], "sonraki": bas.isoformat(),
                     "metin": f"Bu hafta gübre yok. {aktif['ad']} döneminin kalanı {bas.strftime('%d.%m.%Y')} sonrası verilecek."}
     son = hafta_son if not kapanis else min(hafta_son, kapanis + dt.timedelta(days=3))
     if son < bas:
         son = bas
+    ayri = []
+    if yontem == "damla":  # aynı depoda karışabilenler birlikte, karışmayanlar ayrı sulamada
+        gruplar = karisim.grupla([d["urun"] for d in doz])
+        ayri = [[d for d in doz if d["urun"] in g] for g in gruplar[1:]]
+        doz = [d for d in doz if d["urun"] in gruplar[0]]
+        # 1 tonluk tanklar: bir sulamada her tank en fazla bir dolum; fazlası sonraki sulamaya
+        if alan_da:
+            soguk = bas.month in (11, 12, 1, 2, 3)
+            carpan = karisim.tank_siniri([(d["urun"], d["kg"] * alan_da) for d in doz], soguk)
+            for d in doz:
+                f = carpan.get(d["urun"], 1.0)
+                if f < 1:
+                    d["kg"] = max(0.1, math.floor(d["kg"] * f / 0.1) * 0.1)
+                    d["bolundu"] = True
     gun, neden, saat = _gun_sec(yontem, doz, list(_gunler(bas, son)), hava, su, p.get("sulama"), p.get("toprak"), bugun, simdi_saat)
     alternatif = None
     if gun is None and yontem == "serpme" and any(d["urun"] == "ure" for d in doz):
@@ -481,7 +505,48 @@ def haftalik(adimlar, hava, p, su, alan_da, bugun, simdi_saat=None):
     if yontem == "damla":
         sonuc["uygulama"] = ("Önce 15–20 dakika yalnızca su verin, gübreyi sulamanın ortasında verin, "
                              "en son 20–30 dakika temiz su ile boruları yıkayın.")
+        sonuc["karisim"] = _karisim_bilgisi(doz, ayri, gun or bas, alan_da, p)
+        bol = [d for d in doz if d.get("bolundu")]
+        if bol:
+            sonuc["karisim"]["bolundu"] = (", ".join(_urun_adi(d["urun"]) for d in bol)
+                                           + " 1 tonluk tanka tek dolumda sığmadığı için bu sulamada bir kısmı veriliyor; "
+                                           "kalanı 4 gün sonraki sulamada önerilecek.")
+        if ayri and gun:
+            sonraki = gun
+            for g in ayri:
+                aralik = list(_gunler(sonraki + GUN, max(son, sonraki + GUN)))
+                g_gun, _, _ = _gun_sec(yontem, g, aralik, hava, su, p.get("sulama"), p.get("toprak"), bugun, simdi_saat)
+                sonuc["karisim"]["ayri"].append({
+                    "gun": g_gun.isoformat() if g_gun else None, "kalemler": [_cikti_kalem(d, alan_da) for d in g],
+                    "neden": karisim.ayri_neden(g[0]["urun"], [d["urun"] for d in doz], _urun_adi)})
+                sonraki = g_gun or sonraki + GUN
     return sonuc
+
+
+def _urun_adi(u):
+    return URUNLER[u]["ad"].split(" (")[0]
+
+
+def _karisim_bilgisi(doz, ayri, gun, alan_da, p):
+    urunler = [d["urun"] for d in doz]
+    soguk = gun.month in (11, 12, 1, 2, 3)
+    nedenler = karisim.nedenler(urunler, _urun_adi)
+    toplam = [(d["urun"], d["kg"] * alan_da) for d in doz] if alan_da else []
+    tanklar = karisim.tank_plani(toplam, soguk) if toplam else []
+    for t in tanklar:
+        t["sira"] = karisim.cozme_sirasi([u for u, _ in t["kalemler"]], _urun_adi)
+        t["kalemler"] = [{"urun": u, "ad": _urun_adi(u), "kg": kg} for u, kg in t["kalemler"]]
+        t["dolum_kalemler"] = [{"urun": u, "ad": _urun_adi(u), "kg": kg} for u, kg in t["dolum_kalemler"]]
+    return {
+        "tanklar": tanklar, "ayar": karisim.ayarlar(tanklar, alan_da, p) if tanklar else None,
+        "birlikte": len(urunler) > 1, "urunler": urunler, "nedenler": nedenler,
+        "kural": karisim.KURAL if (len(urunler) > 1 or ayri) else None,
+        "su_l": karisim.su_litre(toplam, soguk) if toplam else None, "soguk": soguk,
+        "sira": karisim.cozme_sirasi(urunler, _urun_adi),
+        "kavanoz": ("İlk kez karıştırırken bir kavanozda sulama suyuyla aynı oranda deneyin, 1–2 saat bekleyin; "
+                    "bulanıklık ya da çökelek olursa birlikte vermeyin.") if len(urunler) > 1 else None,
+        "ayri": [],
+    }
 
 
 def _cikti_kalem(d, alan_da):
@@ -565,6 +630,30 @@ def satir(ad, g, adres=None):
             + (f" (tarlaya ≈{_sayi(k['toplam'])} kg, {_sayi(k['torba'])} torba)" if k.get("toplam") else "")
             for k in h["kalemler"]))
         out.append(h["neden"])
+        k = h.get("karisim")
+        if k:
+            if k["birlikte"]:
+                out.append("✅ <b>Bunlar aynı depoda karıştırılabilir:</b>")
+                out += ["• " + n for n in k["nedenler"]]
+            if k.get("kural"):
+                out.append("<i>" + k["kural"] + "</i>")
+            for t in k.get("tanklar", []):
+                icerik = " + ".join(f"{x['kg']} kg {karisim._kucuk(x['ad'])}" for x in t["dolum_kalemler"])
+                out.append(f"🛢 <b>Tank {t['no']}</b> ({t['ad']}): {icerik} + {t['su_l']} L su"
+                           + (f" — {t['dolum']} kez doldurun (toplam " + " + ".join(f"{x['kg']} kg {karisim._kucuk(x['ad'])}" for x in t["kalemler"]) + ")"
+                              if t["dolum"] > 1 else "") + ". " + t["sira"])
+            if k.get("bolundu"):
+                out.append("ℹ️ " + k["bolundu"])
+            if k.get("tanklar") and k["soguk"]:
+                out.append("Su miktarları kış (soğuk su) için hesaplandı; soğuk su gübreyi daha az çözer.")
+            for s_ in (k.get("ayar") or {}).get("satirlar", []):
+                out.append("⚙️ " + s_)
+            if k.get("kavanoz"):
+                out.append(k["kavanoz"])
+            for a in k.get("ayri", []):
+                gun_a = dt.date.fromisoformat(a["gun"]).strftime("%d.%m") if a.get("gun") else "sonraki uygun gün"
+                out.append(f"⚠️ <b>Ayrı sulamada ({gun_a}):</b> " + ", ".join(
+                    f"{x['ad']} {_sayi(x['kg_da'])} kg/da" for x in a["kalemler"]) + ". Neden: " + (a["neden"] or ""))
     elif h["karar"] == "bekle":
         out.append("⏸ Bekle: " + h["neden"])
         if h.get("alternatif"):
