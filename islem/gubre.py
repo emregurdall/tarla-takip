@@ -20,11 +20,14 @@ DONEM_ADI = {
 }
 NDVI_GORUNUR = 200   # uyduda çıkışın görüldüğü sıcaklık toplamı (geçmiş sezonlarda ekim→görünür ≈ 18–20 gün)
 UYDU_KAYMA_SINIR = 80
-RUZGAR_SINIR = 25    # km/sa; üstünde serpme gübre dağılımı bozulur
+RUZGAR_SINIR = 15    # km/sa, 10 m'de saatlik rüzgar; dronla serpmede (≈4 m/sn) üstü dağılımı bozar
+HAMLE_SINIR = 25     # km/sa, saatlik en yüksek hamle
+RUZGAR_GUNLUK = 20   # km/sa; saatlik veri yoksa günlük en yüksek rüzgar sınırı
+UCUS_BAS, UCUS_SON = 7, 18   # gündüz uçuş saatleri
+UCUS_EN_AZ = 2       # en az bu kadar saat kesintisiz uygun hava
 YAGIS_IYI = 10       # mm; tek günde bu kadar yağış üreyi toprağa indirir
 YAGIS_SOGUK = 6      # mm; soğukta (ort. max < 12 °C) kayıp az olduğundan yeterli
 YAGIS_SEL = 35       # mm; bu kadar yağışta yüzey akışla gübre kaçar
-ISLAK_3GUN = 40      # mm; son 3 günde bu kadar yağış: tarlaya girilmez
 
 
 def tur_of(urun):
@@ -278,8 +281,46 @@ def _yagis(hava, t):
     return (hava.get(t.isoformat()) or {}).get("p") or 0.0
 
 
-def _gun_sec(yontem, kalemler, aralik, hava, su, sulama, toprak, bugun):
-    """Uygulama günü. Dönüş: (gün, neden) ya da (None, neden)"""
+def ucus_penceresi(w, once_saat=None, bas_saat=None):
+    """Dronla gübre atılabilecek en uzun kesintisiz saat aralığı (gündüz 07–18).
+
+    Uçulabilir saat: rüzgar ≤ RUZGAR_SINIR, hamle ≤ HAMLE_SINIR, yağış yok.
+    once_saat verilirse pencere o saatten önce bitmeli (yağıştan önce atmak için).
+    Dönüş: (baş, son) saat ya da None. Saatlik veri yoksa günlük en yüksek rüzgara bakar.
+    """
+    saat = w.get("saat")
+    if not saat:
+        r = w.get("ruzgar")
+        if (r is None or r <= RUZGAR_GUNLUK) and max(UCUS_BAS, bas_saat or 0) + UCUS_EN_AZ <= UCUS_SON:
+            return (max(UCUS_BAS, bas_saat or 0), UCUS_SON)
+        return None
+    en_iyi, bas = None, None
+    son_saat = min(UCUS_SON, once_saat if once_saat is not None else UCUS_SON)
+    for h in range(max(UCUS_BAS, bas_saat or 0), son_saat + 1):
+        x = saat[h] if h < son_saat else None
+        iyi = bool(x and x[0] is not None and x[0] <= RUZGAR_SINIR and (x[1] is None or x[1] <= HAMLE_SINIR) and x[2] < 0.2)
+        if iyi and bas is None:
+            bas = h
+        if not iyi and bas is not None:
+            if h - bas >= UCUS_EN_AZ and (en_iyi is None or h - bas > en_iyi[1] - en_iyi[0]):
+                en_iyi = (bas, h)
+            bas = None
+    return en_iyi
+
+
+def _ilk_yagis_saati(w):
+    for h, x in enumerate(w.get("saat") or []):
+        if x and x[2] >= 0.5:
+            return h
+    return None
+
+
+def _pencere_metni(p):
+    return f"{p[0]:02d}:00–{p[1]:02d}:00"
+
+
+def _gun_sec(yontem, kalemler, aralik, hava, su, sulama, toprak, bugun, simdi_saat=None):
+    """Uygulama günü. Dönüş: (gün, neden, uçuş penceresi) ya da (None, neden, None)"""
     doluluk = {}
     for g in (su or {}).get("gunler", []):
         if g.get("taw"):
@@ -293,7 +334,7 @@ def _gun_sec(yontem, kalemler, aralik, hava, su, sulama, toprak, bugun):
     def not_et(t, neden):
         elenen.setdefault(neden, []).append(t)
 
-    adaylar = []
+    adaylar, pencere = [], {}
     for t in aralik:
         w = hava.get(t.isoformat()) or {}
         if not w:
@@ -302,16 +343,15 @@ def _gun_sec(yontem, kalemler, aralik, hava, su, sulama, toprak, bugun):
         if w.get("tmax") is not None and w["tmax"] < 3:
             not_et(t, "don")
             continue
-        if yontem == "serpme":
-            if (w.get("ruzgar") or 0) > RUZGAR_SINIR:
-                not_et(t, "rüzgar")
-                continue
-            if p0 >= 15 or max(_yagis(hava, t + GUN), p0) >= YAGIS_SEL:
+        if yontem == "serpme":  # dronla serpme: tarlaya girmek gerekmez, rüzgar ve yağışsız saat önemli
+            if max(p0, _yagis(hava, t + GUN)) >= YAGIS_SEL:
                 not_et(t, "sağanak")
                 continue
-            if sum(_yagis(hava, t - dt.timedelta(days=k)) for k in (1, 2, 3)) >= ISLAK_3GUN:
-                not_et(t, "çamur")
+            pc = ucus_penceresi(w, bas_saat=simdi_saat + 1 if (t == bugun and simdi_saat is not None) else None)
+            if not pc:
+                not_et(t, "rüzgar ya da yağış nedeniyle uçuşa uygun saat yok")
                 continue
+            pencere[t] = pc
         else:  # damla: gübreyi kısa bir sulamayla ver
             if p0 >= 10 or _yagis(hava, t + GUN) >= 15:
                 not_et(t, "yağış")
@@ -325,38 +365,43 @@ def _gun_sec(yontem, kalemler, aralik, hava, su, sulama, toprak, bugun):
         adaylar.append(t)
     if not adaylar:
         nedenler = ", ".join(sorted(elenen)) or "hava verisi yok"
-        return None, f"Uygun gün yok ({nedenler})."
+        return None, f"Uygun gün yok ({nedenler}).", None
 
     if yontem == "damla":
         if sula_gun and sula_gun in adaylar:
-            return sula_gun, "Sulama zamanı da bu gün geliyor; gübreyi o sulamayla verin."
-        t = adaylar[0]
-        return t, "Yağış ve toprak durumu uygun; gübreyi kısa bir sulamayla verin."
+            return sula_gun, "Sulama zamanı da bu gün geliyor; gübreyi o sulamayla verin.", None
+        return adaylar[0], "Yağış ve toprak durumu uygun; gübreyi kısa bir sulamayla verin.", None
 
-    # serpme
+    # dronla serpme
     soguk = statistics.mean([(hava.get(x.isoformat()) or {}).get("tmax") or 15 for x in adaylar]) < 12
     esik = YAGIS_SOGUK if soguk else YAGIS_IYI
     if sulama == "salma" and sula_gun and sula_gun in adaylar:
-        return sula_gun, "Salma sulama zamanı geliyor; gübreyi sulamadan hemen önce serpin, su toprağa indirir."
-    # Yağışlı günü bul, ondan önceki en yakın uygun güne serp (en fazla 2 gün önce)
+        return sula_gun, "Salma sulama zamanı geliyor; gübreyi sulamadan hemen önce atın, su toprağa indirir.", pencere[sula_gun]
+    # Yağışlı günü bul, ondan önceki en yakın uygun güne at (en fazla 2 gün önce); yağış öğleden sonraysa aynı gün sabah
     son_gun = max(adaylar) + 3 * GUN
     for x in _gunler(min(adaylar), son_gun):
-        px = _yagis(hava, x)
+        wx = hava.get(x.isoformat()) or {}
+        px = wx.get("p") or 0.0
         if px < esik:
             continue
+        if px < YAGIS_SEL:
+            ilk = _ilk_yagis_saati(wx)
+            pc = ucus_penceresi(wx, once_saat=ilk, bas_saat=simdi_saat + 1 if (x == bugun and simdi_saat is not None) else None) if ilk is not None and ilk >= UCUS_BAS + UCUS_EN_AZ else None
+            once = [t for t in adaylar if x - 2 * GUN <= t < x]
+            if pc and not once:
+                return x, (f"Bu gün {px:g} mm yağış bekleniyor, yaklaşık {ilk:02d}:00'te başlıyor; gübreyi yağıştan önce atın."), pc
         once = [t for t in adaylar if x - 2 * GUN <= t < x]
         if once:
             t = once[-1]
-            return t, (f"{x.strftime('%d.%m')} {_gun_adi(x)} günü {px:g} mm yağış bekleniyor; gübreyi yağıştan önce serpin, "
-                       "yağış toprağa indirir.")
-        if x in adaylar and px < 15:
-            return x, f"Bu gün {px:g} mm yağış bekleniyor; sabah, yağıştan önce serpin."
+            return t, (f"{x.strftime('%d.%m')} {_gun_adi(x)} günü {px:g} mm yağış bekleniyor; gübreyi yağıştan önce atın, "
+                       "yağış toprağa indirir."), pencere[t]
     if not ure:
-        return adaylar[0], "Rüzgar ve toprak uygun. Bu gübre buharlaşmaya duyarlı değil; yağış beklemek gerekmez."
-    return None, (f"Önümüzdeki günlerde üreyi toprağa indirecek yağış (tek günde ≥{esik} mm) görünmüyor.")
+        t = adaylar[0]
+        return t, "Bu gübre buharlaşmaya duyarlı değil; yağış beklemek gerekmez.", pencere[t]
+    return None, (f"Önümüzdeki günlerde üreyi toprağa indirecek yağış (tek günde ≥{esik} mm) görünmüyor."), None
 
 
-def haftalik(adimlar, hava, p, su, alan_da, bugun):
+def haftalik(adimlar, hava, p, su, alan_da, bugun, simdi_saat=None):
     yontem = "damla" if p.get("sulama") == "damla" else "serpme"
     son_tahmin = max((dt.date.fromisoformat(t) for t, w in hava.items() if w.get("tahmin")), default=bugun)
     hafta_son = min(bugun + dt.timedelta(days=6), son_tahmin)
@@ -395,7 +440,7 @@ def haftalik(adimlar, hava, p, su, alan_da, bugun):
     son = hafta_son if not kapanis else min(hafta_son, kapanis + dt.timedelta(days=3))
     if son < bas:
         son = bas
-    gun, neden = _gun_sec(yontem, doz, list(_gunler(bas, son)), hava, su, p.get("sulama"), p.get("toprak"), bugun)
+    gun, neden, saat = _gun_sec(yontem, doz, list(_gunler(bas, son)), hava, su, p.get("sulama"), p.get("toprak"), bugun, simdi_saat)
     alternatif = None
     if gun is None and yontem == "serpme" and any(d["urun"] == "ure" for d in doz):
         kapaniyor = kapanis and kapanis <= bugun + dt.timedelta(days=10)
@@ -406,17 +451,17 @@ def haftalik(adimlar, hava, p, su, alan_da, bugun):
                 an.append({**d, "urun": "amonyum_nitrat", "ad": URUNLER["amonyum_nitrat"]["ad"], "kg": kg})
             else:
                 an.append(d)
-        gun2, neden2 = _gun_sec(yontem, an, list(_gunler(bas, son)), hava, su, p.get("sulama"), p.get("toprak"), bugun)
+        gun2, neden2, saat2 = _gun_sec(yontem, an, list(_gunler(bas, son)), hava, su, p.get("sulama"), p.get("toprak"), bugun, simdi_saat)
         if kapaniyor and gun2:
-            doz, gun = an, gun2
+            doz, gun, saat = an, gun2, saat2
             neden = (neden + " Dönem kapanmak üzere olduğu için üre yerine aynı azotu veren amonyum nitrat önerildi "
                      "(buharlaşma kaybı çok daha az). " + neden2)
         elif gun2:
             pencere = f"{kapanis.strftime('%d.%m')} tarihine kadar" if kapanis else "bir süre daha"
             neden += f" Dönem {pencere} açık; yağışı beklemek kayıpsız olur."
             alternatif = {"gun": gun2.isoformat(), "kalemler": [_cikti_kalem(d, alan_da) for d in an],
-                          "metin": f"Beklemek istemezsen: {gun2.strftime('%d.%m')} günü " + ", ".join(
-                              f"{_cikti_kalem(d, alan_da)['ad']} {d['kg']:g} kg/da" for d in an) + " (yağış gerekmez)."}
+                          "metin": f"Beklemek istemezsen: {gun2.strftime('%d.%m')} günü" + (f" {_pencere_metni(saat2)} arası" if saat2 else "")
+                          + " " + ", ".join(f"{_cikti_kalem(d, alan_da)['ad']} {_sayi(d['kg'])} kg/da" for d in an) + " (yağış gerekmez)."}
     if aktif["tasinan_n"] > 0.3:
         neden += (f" Önceki dönemde kaydı olmayan azottan {_sayi(round(aktif['tasinan_n'], 1))} kg/da (saf) bu uygulamaya eklendi; "
                   "o dönemde gübre verdiysen kaydet, öneri düşer.")
@@ -425,6 +470,8 @@ def haftalik(adimlar, hava, p, su, alan_da, bugun):
              "son": kapanis.isoformat() if kapanis else None}
     if gun:
         sonuc.update({"karar": "uygula", "gun": gun.isoformat()})
+        if saat:
+            sonuc["saat"] = _pencere_metni(saat)
     else:
         sonuc.update({"karar": "bekle"})
     engel = [k for k in aktif["kalemler"] if k["engel"] == "su_analizi" and k["kalan"] > 0]
@@ -452,7 +499,7 @@ def sezon_toplam(adimlar):
     return {b: {"plan": besin(b, "plan"), "verilen": besin(b, "verilen")} for b in ("N", "P", "K")}
 
 
-def hesapla(alan, p, hava, gozlem, su, kayitlar, kardes, alan_da, bugun):
+def hesapla(alan, p, hava, gozlem, su, kayitlar, kardes, alan_da, bugun, simdi_saat=None):
     """Bir tarlanın gübre durumu (veri.json'a yazılır) ya da None."""
     urun = p.get("urun")
     if urun not in ("bugday", "arpa", "misir") or not p.get("ekim") or p.get("hasat"):
@@ -469,7 +516,7 @@ def hesapla(alan, p, hava, gozlem, su, kayitlar, kardes, alan_da, bugun):
     ayar = uydu_ayari(urun, amac, plan, evre, gozlem, kardes, bugun)
     kayit = [r for r in kayitlar if r["t"] >= (ekim - dt.timedelta(days=20)).isoformat()]
     adimlar = adimlari_kur(plan, evre, kayit, bugun, ayar, "damla" if p.get("sulama") == "damla" else "serpme")
-    hafta = haftalik(adimlar, hava, p, su, alan_da, bugun)
+    hafta = haftalik(adimlar, hava, p, su, alan_da, bugun, simdi_saat)
     donem = simdiki_donem(urun, evre, bugun)
     notlar = []
     if tk["uydu_cikis"]:
@@ -512,7 +559,8 @@ def satir(ad, g, adres=None):
     out = [f"<b>{ad}</b> · {g['donem_adi']}"]
     if h["karar"] == "uygula":
         gun = dt.date.fromisoformat(h["gun"])
-        out.append(f"🧪 <b>{_gun_adi(gun)} {gun.strftime('%d.%m')}</b> ({h['adim']}): " + ", ".join(
+        out.append(f"🧪 <b>{_gun_adi(gun)} {gun.strftime('%d.%m')}</b>" + (f" {h['saat']}" if h.get("saat") else "")
+                   + f" ({h['adim']}): " + ", ".join(
             f"{k['ad']} <b>{_sayi(k['kg_da'])} kg/da</b>"
             + (f" (tarlaya ≈{_sayi(k['toplam'])} kg, {_sayi(k['torba'])} torba)" if k.get("toplam") else "")
             for k in h["kalemler"]))

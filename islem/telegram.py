@@ -9,22 +9,45 @@ log = logging.getLogger("telegram")
 API = "https://api.telegram.org/bot{}/{}"
 
 
-def _cagir(token, yontem, **params):
-    r = requests.post(API.format(token, yontem), json=params, timeout=30)
+def _cagir(token, yontem, _sure=30, **params):
+    r = requests.post(API.format(token, yontem), json=params, timeout=_sure)
     d = r.json()
     if not d.get("ok"):
         raise RuntimeError(f"Telegram {yontem}: {d.get('description')}")
     return d["result"]
 
 
-def gonder(token, chat_id, metin):
-    for parca in [metin[i:i + 3900] for i in range(0, len(metin), 3900)]:
+def gonder(token, chat_id, metin, klavye=None):
+    parcalar = [metin[i:i + 3900] for i in range(0, len(metin), 3900)]
+    for k, parca in enumerate(parcalar):
+        ek = {"reply_markup": klavye} if klavye and k == len(parcalar) - 1 else {}
         _cagir(token, "sendMessage", chat_id=chat_id, text=parca, parse_mode="HTML",
-               disable_web_page_preview=True)
+               disable_web_page_preview=True, **ek)
 
 
-def guncellemeler(token, offset):
-    return _cagir(token, "getUpdates", offset=offset, timeout=0, allowed_updates=["message"])
+def duzenle(token, chat_id, mesaj_id, metin, klavye=None):
+    try:
+        _cagir(token, "editMessageText", chat_id=chat_id, message_id=mesaj_id, text=metin[:3900], parse_mode="HTML",
+               disable_web_page_preview=True, reply_markup=klavye or {"inline_keyboard": []})
+    except RuntimeError as e:
+        if "not modified" not in str(e):
+            raise
+
+
+def cevapla(token, sorgu_id, metin=None):
+    try:
+        _cagir(token, "answerCallbackQuery", callback_query_id=sorgu_id, **({"text": metin} if metin else {}))
+    except Exception as e:  # süresi geçmiş sorgu: önemsiz
+        log.info("answerCallbackQuery: %s", e)
+
+
+def komutlari_ayarla(token, komutlar):
+    _cagir(token, "setMyCommands", commands=[{"command": k, "description": a} for k, a in komutlar])
+
+
+def guncellemeler(token, offset, bekle=0):
+    return _cagir(token, "getUpdates", _sure=bekle + 30, offset=offset, timeout=bekle,
+                  allowed_updates=["message", "callback_query"])
 
 
 TR = str.maketrans("çğıöşüâîûÇĞİÖŞÜI", "cgiosuaiucgiosui")

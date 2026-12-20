@@ -102,8 +102,8 @@ PLANLAR = {
     ],
     ("analizsiz", "misir"): [
         _adim("Ekim öncesi–4 yaprak", "ekim", "V4", [["ure", 9]], {"serpme": "Ekimden önce serpip toprağa karıştırın."}),
-        _adim("4–8 yaprak", "V4", "V8", [["ure", 17]], {"serpme": "Salma sulamadan hemen önce serpin; su gübreyi toprağa indirir."}),
-        _adim("8 yaprak–tepe püskülü", "V8", "VT", [["ure", 17]], {"serpme": "Salma sulamadan hemen önce serpin."}),
+        _adim("4–8 yaprak", "V4", "V8", [["ure", 17]], {"serpme": "Salma sulamadan hemen önce atın; su gübreyi toprağa indirir."}),
+        _adim("8 yaprak–tepe püskülü", "V8", "VT", [["ure", 17]], {"serpme": "Salma sulamadan hemen önce atın."}),
     ],
 }
 # Analiz planı olmayan arpa: buğday planının azotu %75 (arpa yatmaya daha yatkın)

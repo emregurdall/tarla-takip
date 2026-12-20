@@ -16,7 +16,6 @@ import numpy as np
 from shapely.geometry import shape
 
 from . import gubre, hava, landsat, sezon, su, telegram, uydu, yorum
-from .gubre_ayar import TAKMA_AD, URUNLER as GUBRE_URUN
 from .ayarlar import GERIYE_GUN, SAKLANAN_RESIM, SULAMA_ADI, URUNLER
 
 logging.basicConfig(level=logging.INFO, format="%(asctime)s %(name)s: %(message)s", stream=sys.stdout)
@@ -115,64 +114,14 @@ def main():
     tg_sulamalar = oku(os.path.join(SONUC, "tg_sulamalar.json"), [])
     gubreler = oku(os.path.join(VERI, "gubreler.json"), [])
     tg_gubreler = oku(os.path.join(SONUC, "tg_gubreler.json"), [])
-    gubre_bekleyen, gubre_liste = [], False  # 'gübre X tamam' istekleri öneri hesaplanınca kaydedilir
     token = os.environ.get("TELEGRAM_TOKEN", "").strip()
-    chat_id = os.environ.get("TELEGRAM_CHAT_ID", "").strip() or durum.get("chat_id")
+    chat_id = (os.environ.get("TELEGRAM_CHAT_ID", "").strip() or durum.get("chat_id")
+               or oku(os.path.join(SONUC, "bot_durum.json"), {}).get("chat_id"))
     log.info("%d tarla, bugün %s", len(alanlar), bugun)
 
-    # ---------- 1. Telegram'dan gelen mesajlar ----------
-    cevaplar, durum_istendi = [], False
-    if token:
-        try:
-            for up in telegram.guncellemeler(token, durum.get("tg_offset", 0)):
-                durum["tg_offset"] = up["update_id"] + 1
-                msg = up.get("message") or {}
-                cid, metin = (msg.get("chat") or {}).get("id"), msg.get("text") or ""
-                if cid is None:
-                    continue
-                if not chat_id:
-                    chat_id = cid
-                    durum["chat_id"] = cid
-                if str(cid) != str(chat_id):
-                    continue  # yabancı mesajları yok say
-                n = telegram.norm(metin)
-                msj_gunu = dt.datetime.fromtimestamp(msg.get("date", time.time()), TZ).date()
-                if n.startswith("/start"):
-                    cevaplar.append("Merhaba! Tarla takip botu bağlandı. Sulama ve gübre uyarılarını buradan alacaksın.\n\n"
-                                    "Suladığında yaz: <code>sula Tarla adı 60 dün</code> (mm ve tarih isteğe bağlı)\n"
-                                    "Önerilen gübreyi verdiğinde: <code>gübre Tarla adı tamam</code>\n"
-                                    "Başka gübre verdiğinde: <code>gübre Tarla adı üre 10</code> (kg/dekar)\n"
-                                    "Tüm tarlaların durumu: <code>/durum</code>  •  Bu haftanın gübreleri: <code>/gubre</code>")
-                elif n.startswith("/durum") or n == "durum":
-                    durum_istendi = True
-                elif (g := telegram.gubre_coz(metin, [(a["id"], a["ad"]) for a in alanlar], msj_gunu, TAKMA_AD)) is not None:
-                    if g == "liste":
-                        gubre_liste = True
-                    elif isinstance(g, str):
-                        cevaplar.append(g)
-                    elif g["tamam"]:
-                        gubre_bekleyen.append(g)
-                    else:
-                        tg_gubreler.append({"alan": g["alan"], "t": g["t"].isoformat(), "urun": g["urun"], "kg": g["kg"],
-                                            "kaynak": "telegram"})
-                        ad = next(a["ad"] for a in alanlar if a["id"] == g["alan"])
-                        cevaplar.append(f"✅ Gübre kaydedildi: <b>{telegram_kacis(ad)}</b>, {g['t'].strftime('%d.%m.%Y')}, "
-                                        f"{GUBRE_URUN[g['urun']]['ad']} {g['kg']:g} kg/da")
-                else:
-                    r = telegram.sula_coz(metin, [(a["id"], a["ad"]) for a in alanlar], msj_gunu)
-                    if r is None:
-                        cevaplar.append("Anlayamadım. Sulama: <code>sula Tarla adı 60 dün</code>  •  Gübre: <code>gübre Tarla adı tamam</code>"
-                                        "  •  Durum: <code>/durum</code>  •  Gübre listesi: <code>/gubre</code>")
-                    elif isinstance(r, str):
-                        cevaplar.append(r)
-                    else:
-                        aid, mm, t = r
-                        tg_sulamalar.append({"alan": aid, "t": t.isoformat(), "mm": mm, "kaynak": "telegram"})
-                        ad = next(a["ad"] for a in alanlar if a["id"] == aid)
-                        cevaplar.append(f"✅ Kaydedildi: <b>{ad}</b>, {t.strftime('%d.%m.%Y')}"
-                                        + (f", {mm:g} mm" if mm else " (varsayılan miktar)"))
-        except Exception as e:
-            log.warning("Telegram mesajları okunamadı: %s", e)
+    # Telegram'dan gelen mesajları ayrı çalışan bot (islem/bot.py) anında işler; burada yalnızca bildirim gönderilir.
+    simdi = dt.datetime.now(TZ)
+    mesai = 10 <= simdi.hour < 19  # otomatik bildirimler yalnızca 10:00–19:00 arası
 
     # ---------- 2. Uydu görüntüleri ----------
     islenen = durum.setdefault("islenen", {})
@@ -374,7 +323,8 @@ def main():
             if dt_temiz and abs((dt.date.fromisoformat(dt_temiz[-1]["t"]) - dt.date.fromisoformat(temiz[-1]["t"])).days) <= 6:
                 kardes.append(dt_temiz[-1])
         kayit = [r for r in gubreler + tg_gubreler if r.get("alan") == a["id"] and r.get("t") and r.get("urun") and r.get("kg")]
-        return gubre.hesapla(a, p, hv, gozlem.get(a["id"], []), bilanco.get(a["id"]), kayit, kardes, a["dekar"], bugun)
+        return gubre.hesapla(a, p, hv, gozlem.get(a["id"], []), bilanco.get(a["id"]), kayit, kardes, a["dekar"], bugun,
+                             simdi.hour if simdi.date() == bugun else None)
 
     for a in alanlar:
         a["dekar"] = alan_dekar(a["geom"])
@@ -383,22 +333,6 @@ def main():
         except Exception as e:
             log.exception("Gübre hesabı hatası (%s): %s", a["id"], e)
             gubre_sonuc[a["id"]] = None
-    for g in gubre_bekleyen:  # 'gübre X tamam': o anki öneriyi kaydet
-        a = next(a for a in alanlar if a["id"] == g["alan"])
-        gs = gubre_sonuc.get(a["id"])
-        h = (gs or {}).get("bu_hafta") or {}
-        if not h.get("kalemler"):
-            cevaplar.append(f"<b>{telegram_kacis(a['ad'])}</b> için şu an önerilen gübre yok. Ne verdiysen yaz: "
-                            f"<code>gübre {telegram_kacis(a['ad'])} üre 10</code>")
-            continue
-        for k in h["kalemler"]:
-            tg_gubreler.append({"alan": a["id"], "t": g["t"].isoformat(), "urun": k["urun"], "kg": k["kg_da"], "kaynak": "telegram"})
-        cevaplar.append(f"✅ Gübre kaydedildi: <b>{telegram_kacis(a['ad'])}</b>, {g['t'].strftime('%d.%m.%Y')}: "
-                        + ", ".join(f"{k['ad']} {k['kg_da']:g} kg/da" for k in h["kalemler"]))
-        try:
-            gubre_sonuc[a["id"]] = gubre_hesapla(a)
-        except Exception as e:
-            log.exception("Gübre hesabı hatası (%s): %s", a["id"], e)
 
     # ---------- 4. Yorum ve uyarılar ----------
     cikti, tum_uyari = [], []
@@ -473,9 +407,7 @@ def main():
     adres = site_adresi()
     if token and chat_id:
         try:
-            for c in cevaplar:
-                telegram.gonder(token, chat_id, c)
-            if gidecek:
+            if gidecek and mesai:
                 satirlar = [f"<b>Tarla takip</b> · {bugun.strftime('%d.%m.%Y')}"]
                 for aid, (a, us) in gidecek.items():
                     p = a["p"]
@@ -491,24 +423,14 @@ def main():
                 for aid, (a, us) in gidecek.items():  # yalnızca gerçekten gidince işaretle
                     for u in us:
                         gonderilen[f"{aid}|{u['anahtar']}"] = bugun.isoformat()
-            if durum_istendi:
-                satirlar = [f"<b>Tüm tarlalar</b> · {bugun.strftime('%d.%m.%Y')}"]
-                sira = {"acil": 0, "yakin": 1, "izle": 2, "iyi": 3, "eksik": 4, "sezon_disi": 5}
-                for c in sorted(cikti, key=lambda c: sira.get(c["durum"], 9)):
-                    ek = ""
-                    if c["durum"] in ("yakin", "izle"):
-                        ek = f" ({c['su']['gun_kaldi']} gün)"
-                    temiz = [o for o in c["gozlem"] if o.get("ndvi") is not None]
-                    nd = f" · NDVI {temiz[-1]['ndvi']:.2f}" if temiz else ""
-                    satirlar.append(f"{DURUM_ADI.get(c['durum'], c['durum'])}{ek} — {telegram_kacis(c['ad'])}{nd}")
-                if adres:
-                    satirlar.append(f'\n<a href="{adres}">Haritayı aç</a>')
-                telegram.gonder(token, chat_id, "\n".join(satirlar))
-            gubre_bildir(token, chat_id, alanlar, gubre_sonuc, durum, bugun, gubre_liste, adres)
+            if mesai:
+                gubre_bildir(token, chat_id, alanlar, gubre_sonuc, durum, bugun, adres)
         except Exception as e:
             log.warning("Telegram'a gönderilemedi: %s", e)
-    elif gidecek:
+    if gidecek and not (token and chat_id):
         log.info("Telegram ayarlı değil; %d tarla için uyarı gönderilmedi", len(gidecek))
+    elif gidecek and not mesai:
+        log.info("Bildirim saatleri dışında; %d tarlanın uyarısı 10:00'dan sonra gidecek", len(gidecek))
 
     # ---------- 6. Kaydet ----------
     for c in cikti:  # eski ısıl resimleri temizle
@@ -537,48 +459,54 @@ def main():
     yaz(os.path.join(SONUC, "isil.json"), isil)
     yaz(os.path.join(SONUC, "gecmis.json"), gecmis)
     yaz(os.path.join(SONUC, "hava_onbellek.json"), onbellek)
-    yaz(os.path.join(SONUC, "tg_sulamalar.json"), tg_sulamalar, 1)
-    yaz(os.path.join(SONUC, "tg_gubreler.json"), tg_gubreler, 1)
     yaz(os.path.join(SONUC, "durum.json"), durum, 1)
     log.info("Bitti (%.0f sn). Yeni görüntülü tarla: %d, gönderilen uyarı: %d",
              time.time() - baslama, len(yeni_goruntu), sum(len(v[1]) for v in gidecek.values()))
 
 
-def gubre_bildir(token, chat_id, alanlar, gubre_sonuc, durum, bugun, istendi, adres):
-    """Haftalık gübre listesi (Pazartesi ya da ilk kez), öneri değişince güncelleme, uygulama günü hatırlatma."""
+def gubre_bildir(token, chat_id, alanlar, gubre_sonuc, durum, bugun, adres):
+    """Haftalık gübre listesi (Pazartesi ya da ilk kez), öneri her değiştiğinde güncelleme, uygulama günü hatırlatma.
+
+    Öneri senin kaydın yüzünden değiştiyse (gübre verdin) ayrıca mesaj atılmaz; bot zaten onaylar.
+    """
     gd = durum.setdefault("gubre", {})
     son = gd.setdefault("imza", {})
+    hat = gd.setdefault("hatirlatilan", {})
     hafta = f"{bugun.isocalendar()[0]}-{bugun.isocalendar()[1]:02d}"
     canli = [(a, gubre_sonuc[a["id"]]) for a in alanlar if gubre_sonuc.get(a["id"])]
     for k in [k for k in son if k not in {a["id"] for a, _ in canli}]:
         son.pop(k)
     if not canli:
-        if istendi:
-            telegram.gonder(token, chat_id, "Şu an gübre planı olan ekili tarla yok.")
         return
+
+    def kaydet(a, g):
+        son[a["id"]] = {"imza": gubre.imza(g), "kayit": len(g.get("kayitlar", [])), "t": bugun.isoformat()}
+
     bas = f"🧪 <b>Gübre</b> · {bugun.strftime('%d.%m.%Y')}"
-    if istendi or gd.get("hafta") != hafta:
+    if gd.get("hafta") != hafta:
         satirlar = [bas + " · bu hafta"]
         for a, g in canli:
             satirlar.append("")
             satirlar += gubre.satir(telegram_kacis(a["ad"]), g)
-        satirlar.append("\nVerdiğinde yaz: <code>gübre Tarla adı tamam</code>")
+        satirlar.append("\nVerdiğinde botta 🧪 Gübre kaydet düğmesine bas.")
         if adres:
             satirlar.append(f'<a href="{adres}">Haritada aç</a>')
         telegram.gonder(token, chat_id, "\n".join(satirlar))
         gd["hafta"] = hafta
         for a, g in canli:
-            son[a["id"]] = {"imza": gubre.imza(g), "t": bugun.isoformat()}
+            kaydet(a, g)
             if (g.get("bu_hafta") or {}).get("gun") == bugun.isoformat():
-                gd.setdefault("hatirlatilan", {})[a["id"]] = bugun.isoformat()
+                hat[a["id"]] = bugun.isoformat()
         return
     degisen, bugunku = [], []
-    hat = gd.setdefault("hatirlatilan", {})
     for a, g in canli:
         h = g.get("bu_hafta") or {}
         im = gubre.imza(g)
         onceki = son.get(a["id"]) or {}
-        if im != onceki.get("imza") and onceki.get("t") != bugun.isoformat():
+        if im != onceki.get("imza"):
+            if onceki and onceki.get("kayit") != len(g.get("kayitlar", [])):
+                kaydet(a, g)  # değişikliğin sebebi yeni kayıt: sessizce güncelle
+                continue
             degisen.append((a, g, onceki.get("imza", "")))
         elif h.get("karar") == "uygula" and h.get("gun") == bugun.isoformat() and hat.get(a["id"]) != bugun.isoformat():
             bugunku.append((a, g))
@@ -587,18 +515,18 @@ def gubre_bildir(token, chat_id, alanlar, gubre_sonuc, durum, bugun, istendi, ad
     satirlar = [bas]
     for a, g, eski in degisen:
         h = g["bu_hafta"]
-        eski_gun = eski.split("|")[1] if eski.count("|") >= 2 else ""
-        neden = "hava tahmini değişti" if eski.split("|")[2:] == gubre.imza(g).split("|")[2:] and eski else "plan/kayıt değişti"
-        satirlar.append(f"\n🔄 Öneri güncellendi ({neden})" + (f"; önceki gün {dt.date.fromisoformat(eski_gun).strftime('%d.%m')}" if eski_gun else ""))
+        eski_p = eski.split("|")
+        neden = "hava tahmini değişti" if eski and eski_p[2:] == gubre.imza(g).split("|")[2:] else "bitki dönemi ya da plan değişti"
+        onceki_gun = f"; önceki öneri {dt.date.fromisoformat(eski_p[1]).strftime('%d.%m')}" if len(eski_p) > 1 and eski_p[1] else ""
+        satirlar.append(f"\n🔄 Öneri güncellendi ({neden}{onceki_gun})")
         satirlar += gubre.satir(telegram_kacis(a["ad"]), g)
-        son[a["id"]] = {"imza": gubre.imza(g), "t": bugun.isoformat()}
+        kaydet(a, g)
         if h.get("gun") == bugun.isoformat():
             hat[a["id"]] = bugun.isoformat()
     for a, g in bugunku:
         satirlar.append("\n⏰ Bugün gübre günü")
         satirlar += gubre.satir(telegram_kacis(a["ad"]), g)
         hat[a["id"]] = bugun.isoformat()
-    satirlar.append("\nVerdiğinde yaz: <code>gübre Tarla adı tamam</code>")
     telegram.gonder(token, chat_id, "\n".join(satirlar))
 
 

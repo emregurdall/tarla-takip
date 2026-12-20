@@ -14,7 +14,8 @@ ALANLAR = "et0_fao_evapotranspiration,precipitation_sum,temperature_2m_min,tempe
 def _cek(url, params):
     r = requests.get(url, params=params, timeout=60)
     r.raise_for_status()
-    d = r.json()["daily"]
+    r_json = r.json()
+    d = r_json["daily"]
     out = {}
     tmin = d.get("temperature_2m_min") or [None] * len(d["time"])
     tmax = d.get("temperature_2m_max") or [None] * len(d["time"])
@@ -29,6 +30,13 @@ def _cek(url, params):
             out[t]["tmax"] = round(float(x), 1)
         if r is not None:
             out[t]["ruzgar"] = round(float(r))
+    h = r_json.get("hourly")
+    if h:  # saatlik rüzgar, hamle, yağış (dron uçuş penceresi için)
+        for zaman, w, g, p in zip(h["time"], h.get("wind_speed_10m") or [], h.get("wind_gusts_10m") or [], h.get("precipitation") or []):
+            gun = out.get(zaman[:10])
+            if gun is not None:
+                gun.setdefault("saat", [None] * 24)[int(zaman[11:13])] = [
+                    None if w is None else round(float(w)), None if g is None else round(float(g)), round(float(p or 0), 1)]
     return out
 
 
@@ -97,8 +105,11 @@ def gunluk(lat, lon, baslangic, bugun, onbellek):
             log.warning("Arşiv hava verisi alınamadı (%s): %s", key, e)
     sonuc.update({t: {**v, "tahmin": False} for t, v in arsiv.items() if t >= baslangic.isoformat()})
     yakin = _cek(TAHMIN, {"latitude": lat, "longitude": lon, "daily": ALANLAR, "past_days": 92,
-                          "forecast_days": 8, "timezone": "Europe/Istanbul"})
+                          "forecast_days": 8, "timezone": "Europe/Istanbul",
+                          "hourly": "wind_speed_10m,wind_gusts_10m,precipitation"})
     for t, v in yakin.items():
+        if t < bugun.isoformat():
+            v.pop("saat", None)
         if t >= baslangic.isoformat():
             sonuc[t] = {**v, "tahmin": t > bugun.isoformat()}
     return dict(sorted(sonuc.items()))
