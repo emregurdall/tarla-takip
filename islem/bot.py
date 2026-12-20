@@ -503,12 +503,13 @@ class Bot:
             telegram.komutlari_ayarla(self.token, KOMUTLAR)
         except Exception as e:
             log.warning("Komutlar ayarlanamadı: %s", e)
-        if self.chat_id and not self.durum.get("duyuru_dugme"):
+        if self.chat_id and not self.durum.get("duyuru_hasat"):
             try:
                 telegram.gonder(self.token, self.chat_id, (
-                    "🆕 Bot artık düğmelerle çalışıyor. Aşağıdaki <b>🧪 Gübre kaydet</b> ya da <b>💧 Sulama kaydet</b> "
-                    "düğmesine bas; tarlayı, gübreyi, miktarı ve günü seç. 10:00–19:00 arası hemen cevap verir."), ANA_KLAVYE)
-                self.durum["duyuru_dugme"] = True
+                    "🆕 Yeni düğme: <b>🌾 Hasat kaydet</b>. Tarlayı ve günü seç, toplam tonu yaz "
+                    "(kantar yoksa <code>58 römork 9</code> gibi). Eski yılların hasatlarını sitedeki Hasatlar bölümünden girebilirsin."),
+                    ANA_KLAVYE)
+                self.durum["duyuru_hasat"] = True
                 yaz(os.path.join(SONUC, "bot_durum.json"), self.durum)
                 self.gonder_depo([os.path.join(SONUC, "bot_durum.json")], "Bot: düğme duyurusu")
             except Exception as e:
