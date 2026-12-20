@@ -80,6 +80,13 @@ Tarlanın tamamında NDRE önceki bulutsuz görüntüye göre 0,05 düşerse ve 
 - **Yağış sorusu:** Son 7 günde bir gün model ile uydu yağışı en az 15 mm ve 3 kat farklıysa bot düğmelerle sorar (çok / az / arada / bilmiyorum / mm yaz). Cevap o günün yağışını belirler (`docs/sonuc/tg_yagis.json`).
 - NASA için GitHub gizli değerleri: `EARTHDATA_USER`, `EARTHDATA_PASS` (Earthdata Login; "NASA GESDISC DATA ARCHIVE" ve LP DAAC uygulamaları onaylı olmalı).
 
+## Toprak gözlemi sorusu
+
+Uydu stres gösterirken (ısıl gösterge ya da iki uydu göstergesi) su hesabı toprağı %60'tan fazla dolu gösteriyorsa bot "toprak nasıl?" diye sorar (aynı olay için bir kez; "bakmadım" denirse ertesi gün, en fazla 3 kez). Cevaplar `docs/sonuc/tg_toprak.json`:
+- **Kuru:** o günün sonunda kök bölgesi en az stres sınırına kadar boşalmış sayılır (sulama zamanı). Aynı sezonda tekrar "kuru" denirse tarlanın su tutma değeri %10 düşürülür (`su_tutma_carpan`, en az 0,7); sitede tarla bilgilerinden kaldırılabilir.
+- **Islak / su birikmiş:** 5 gün susuzluk ve çelişki uyarısı gönderilmez; fazla su (havasız kök) ve suyu tarladan uzaklaştırma önerisi.
+- **Normal nemli:** 5 gün susuzluk uyarısı gönderilmez; yaprakları hastalık, zararlı ve azot eksikliği için kontrol önerisi.
+
 ## Kurulum (bir kez)
 
 ### 1. GitHub hesabı ve depo

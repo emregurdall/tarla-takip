@@ -314,6 +314,43 @@ class Bot:
             metin += "\nBu tarlanın su ve gübre takibi durdu. Yeni ekimde ürünü ve ekim tarihini gir."
         return metin
 
+    def toprak_kaydet(self, a, secim, olay, bugun, u):
+        self.kayit_ekle("tg_toprak.json", [{"alan": a["id"], "t": bugun.isoformat(), "secim": secim, "olay": olay,
+                                            "kaynak": "telegram", "u": u}], f"Telegram: {a['ad']} toprak gözlemi")
+        ad = kacis(a["ad"])
+        if secim == "b":
+            return f"Tamam. {ad} için yarın tekrar soracağım."
+        if secim == "i":
+            return (f"✅ {ad}: toprak ıslak. Uydudaki stres büyük olasılıkla fazla sudan: kökler havasız kalınca su alamaz. "
+                    "5 gün susuzluk uyarısı gönderilmeyecek.\nÖneri: su birikiyorsa çıkış yolu aç (karık, drenaj), "
+                    "damla tarlada sulamayı ve gübrelemeyi toprak tavına gelene kadar ertele, tarlaya ağır makineyle girme.")
+        if secim == "n":
+            return (f"✅ {ad}: toprak normal nemli. Stresin sebebi su gibi görünmüyor; 5 gün susuzluk uyarısı gönderilmeyecek.\n"
+                    "Yapraklara bak: sararmanın deseni (alttan mı, lekeli mi, tarlanın bir kısmında mı), pas ya da leke, "
+                    "kökte çürüme ya da zararlı. Azot eksikliği de benzer görünür.")
+        # kuru: su hesabı düzeltilir; bu sezon tekrarsa su tutma değeri %10 düşürülür (en fazla %30)
+        p = a["p"]
+        onceki = [r for r in oku(os.path.join(SONUC, "tg_toprak.json"), [])
+                  if r.get("alan") == a["id"] and r.get("secim") == "k" and r.get("u") != u and p.get("ekim") and r["t"] >= p["ekim"]]
+        metin = (f"✅ {ad}: toprak kuru. Su hesabı bugünden itibaren düzeltildi; tarla \"sulama zamanı\" durumuna geçiyor. "
+                 "Suladığında kaydetmeyi unutma.")
+        if onceki:
+            eski = float(p.get("su_tutma_carpan") or 1.0)
+            yeni = round(max(0.7, eski * 0.9), 2)
+            if yeni < eski:
+                yol_a = os.path.join(VERI, "alanlar.geojson")
+                fc = oku(yol_a, {"features": []})
+                for f in fc.get("features", []):
+                    if str(f.get("id") or (f.get("properties") or {}).get("id")) == a["id"]:
+                        f["properties"]["su_tutma_carpan"] = yeni
+                yaz(yol_a, fc)
+                self.gonder_depo([yol_a], f"Telegram: {a['ad']} su tutma düzeltmesi {yeni}")
+                metin += (f"\nBu sezon ikinci kez \"kuru\" dedin: toprak hesaplanandan az su tutuyor. Su tutma değeri "
+                          f"%{round((1 - yeni) * 100)} düşürüldü. İstersen sitede tarla bilgilerinden geri alabilirsin.")
+            else:
+                metin += "\nSu tutma değeri zaten en fazla düzeltmede (%30); sorun sürerse damla hatlarını ve sulama süresini kontrol et."
+        return metin
+
     # ---------- olaylar ----------
     def isle(self, up):
         if "callback_query" in up:
@@ -440,6 +477,11 @@ class Bot:
 
         if p[0] == "x":
             return goster("Kapatıldı.")
+        if p[0] == "k":  # toprak sorusu: k:<alan>:<k|i|n|b>:<olay tarihi>
+            a = self.alan(p[1])
+            if not a:
+                return goster("Bu tarla bulunamadı.")
+            return goster(self.toprak_kaydet(a, p[2], p[3] if len(p) > 3 else None, bugun, uid))
         if p[0] == "y":  # yağış sorusu: y:<tarih>:<u|m|o|b|?>
             t = p[1]
             if p[2] == "?":

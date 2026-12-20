@@ -50,9 +50,10 @@ def ndvi_gunluk(seri, gun, pencere=20):
     return None
 
 
-def bilanco(ozellik, hava, gozlemler, sulamalar, bugun):
+def bilanco(ozellik, hava, gozlemler, sulamalar, bugun, kuru_gunler=()):
     """ozellik: tarla bilgileri; hava: {tarih: {et0,p,tahmin}}; gozlemler: uydu kayıtları;
-    sulamalar: [{"t": "YYYY-MM-DD", "mm": sayı}]"""
+    sulamalar: [{"t": "YYYY-MM-DD", "mm": sayı}]; kuru_gunler: senin "toprak kuru" dediğin günler
+    (o günün sonunda kök bölgesi en az stres sınırına kadar boşalmış sayılır)."""
     u = URUNLER.get(ozellik.get("urun") or "")
     if not u or not ozellik.get("ekim"):
         return {"durum": "eksik"}
@@ -72,6 +73,11 @@ def bilanco(ozellik, hava, gozlemler, sulamalar, bugun):
             taw_m = min(max(float(ozellik["su_tutma"]), 30.0), 300.0)
     except (TypeError, ValueError):
         pass
+    try:  # toprak gözlemlerinden öğrenilen düzeltme (0,7–1)
+        taw_m *= min(max(float(ozellik.get("su_tutma_carpan") or 1.0), 0.7), 1.0)
+    except (TypeError, ValueError):
+        pass
+    kuru_gunler = set(kuru_gunler)
     vars_mm = VARSAYILAN_SULAMA_MM.get(ozellik.get("sulama"), 50)
     sul = {}
     for s in sulamalar:
@@ -110,6 +116,8 @@ def bilanco(ozellik, hava, gozlemler, sulamalar, bugun):
         ks = 1.0 if dr <= raw else max(0.0, (taw - dr) / max(0.1, taw - raw))
         eta = ks * etc
         dr = min(max(dr - etkili - i + eta, 0.0), taw)
+        if t in kuru_gunler and not w["tahmin"]:
+            dr = max(dr, raw)
         gunler.append({"t": t, "dr": round(dr, 1), "raw": round(raw, 1), "taw": round(taw, 1),
                        "et": round(eta, 2), "et0": w["et0"], "p": yagis, "i": round(i, 1),
                        "kc": round(kc, 2), "kc_k": kaynak, "evre": evre, "tahmin": w["tahmin"],

@@ -129,6 +129,9 @@ def main():
     # Uydu ile model yağışı çok farklıyken senin cevabın (bot): {tarih: {"secim": u|m|o|b, "mm": sayı}}
     yagis_cevap = {r["t"]: r for r in oku(os.path.join(SONUC, "tg_yagis.json"), []) if r.get("t")}
     yagis_soru = {}
+    # "Toprak nasıl?" cevapları (bot): [{"alan","t","secim": k|i|n|b,"olay"}]
+    toprak_cevap = oku(os.path.join(SONUC, "tg_toprak.json"), [])
+    toprak_soru = {}
     tg_gubreler = oku(os.path.join(SONUC, "tg_gubreler.json"), [])
     token = os.environ.get("TELEGRAM_TOKEN", "").strip()
     chat_id = (os.environ.get("TELEGRAM_CHAT_ID", "").strip() or durum.get("chat_id")
@@ -417,8 +420,10 @@ def main():
             bilanco[a["id"]] = {"durum": "eksik", "neden": "hava"}
             continue
         try:
+            kuru = [r["t"] for r in toprak_cevap if r.get("alan") == a["id"] and r.get("secim") == "k"
+                    and p.get("ekim") and r["t"] >= p["ekim"]]
             bilanco[a["id"]] = su.bilanco(p, hv or {}, sorted(gozlem.get(a["id"], []) + gozlem_l.get(a["id"], []), key=lambda o: o["t"]),
-                                          [s for s in tum_sulama if s["alan"] == a["id"]], bugun)
+                                          [s for s in tum_sulama if s["alan"] == a["id"]], bugun, kuru)
         except Exception as e:
             log.exception("Su bilançosu hatası (%s): %s", a["id"], e)
             bilanco[a["id"]] = {"durum": "eksik", "neden": "hata"}
@@ -499,7 +504,27 @@ def main():
         if sz and sz["karar"] != "yok":
             yorumlar.insert(0, f"{sz['baslik']}: {sz['ozet']}")
         yorumlar += sz_ek
+        # Senin son toprak gözlemin (5 gün geçerli): ıslak ya da normal dediysen susuzluk uyarısı gönderilmez
+        son_toprak = next((r for r in reversed(toprak_cevap) if r.get("alan") == a["id"] and r.get("secim") in ("k", "i", "n")
+                           and (bugun - dt.date.fromisoformat(r["t"])).days <= 5), None)
+        if son_toprak and son_toprak["secim"] in ("i", "n"):
+            sz_uyari = [u for u in sz_uyari if u["seviye"] != "susuzluk" and not u["anahtar"].startswith("celiski")]
+            yorumlar.insert(0, ({"i": "Senin gözlemin: toprak ıslak. Uydudaki stres büyük olasılıkla fazla sudan (kökler havasız); "
+                                      "sulama gerekmez, su birikiyorsa çıkış yolu aç.",
+                                 "n": "Senin gözlemin: toprak normal nemli. Uydudaki stresin sebebi su gibi görünmüyor; "
+                                      "yaprakları hastalık, zararlı ve sararma için kontrol et."}[son_toprak["secim"]])
+                            + f" ({dt.date.fromisoformat(son_toprak['t']).strftime('%d.%m')}; 5 gün susuzluk uyarısı gönderilmez)")
+        elif son_toprak:
+            yorumlar.insert(0, f"Senin gözlemin: toprak kuru ({dt.date.fromisoformat(son_toprak['t']).strftime('%d.%m')}). "
+                               "Su hesabı o günden itibaren buna göre düzeltildi.")
         uyarilar += sz_uyari
+        # Uydu stres gösteriyor ama su hesabı toprağı dolu diyorsa: tarlaya bakıp söylemen için sor
+        if sz and b.get("durum") in ("iyi", "izle") and (b.get("doluluk") or 0) >= 60 and not son_toprak:
+            isil_k = sz["kanitlar"][1] if len(sz["kanitlar"]) > 1 else {}
+            uydu_var = [x for x in sz["kanitlar"][1:] if x["durum"] == "var"]
+            if isil_k.get("durum") == "var" or len(uydu_var) >= 2:
+                toprak_soru[a["id"]] = {"ad": a["ad"], "doluluk": b.get("doluluk"), "olay": max([x["tarih"] for x in uydu_var if x.get("tarih")] or [bugun.isoformat()]),
+                                        "kanit": "; ".join(f"{x['ad']}: {x['deger']}" for x in uydu_var)}
         try:
             sezonlar, seri = sezon.bul(gecmis.get(a["id"], []), gozlem.get(a["id"], []), bugun)
             kars = sezon.karsilastir(p, sezonlar, sezon_duz.get(a["id"], {}), seri, gozlem.get(a["id"], []), bugun)
@@ -570,6 +595,7 @@ def main():
             if mesai:
                 gubre_bildir(token, chat_id, alanlar, gubre_sonuc, durum, bugun, adres)
                 yagis_sor(token, chat_id, yagis_soru, yagis_cevap, durum)
+                toprak_sor(token, chat_id, toprak_soru, toprak_cevap, durum, bugun)
         except Exception as e:
             log.warning("Telegram'a gönderilemedi: %s", e)
     if gidecek and not (token and chat_id):
@@ -635,6 +661,35 @@ def yagis_sor(token, chat_id, sorular, cevaplar, durum):
         soruldu.append(t)
         del soruldu[:-60]
         break  # her çalışmada en fazla bir soru
+
+
+def toprak_sor(token, chat_id, sorular, cevaplar, durum, bugun):
+    """Uydu stres, su hesabı dolu derken "toprak nasıl?" diye sor. Aynı olay için bir kez;
+    "bakmadım" dendiyse ertesi gün bir kez daha (en fazla 3 kez)."""
+    soruldu = durum.setdefault("toprak_soruldu", {})  # "alan|olay": [sorulduğu günler]
+    gonderilen = 0
+    for aid, o in sorular.items():
+        k = f"{aid}|{o['olay']}"
+        gecmis = soruldu.get(k, [])
+        cevap = [r for r in cevaplar if r.get("alan") == aid and r.get("olay") == o["olay"]]
+        if cevap and cevap[-1].get("secim") != "b":
+            continue
+        if bugun.isoformat() in gecmis or len(gecmis) >= 3 or (gecmis and not cevap):
+            continue  # cevapsız soruyu tekrar etme; "bakmadım" dendiyse ertesi gün tekrar sor
+        metin = (f"🔎 <b>{telegram_kacis(o['ad'])}</b>: uydu stres gösteriyor ama su hesabına göre toprak %{o['doluluk']} dolu.\n"
+                 f"{telegram_kacis(o['kanit'])}\n\nTarlaya bakıp toprağı söyler misin? Cevabın hesabı kendiliğinden düzeltir.")
+        kl = {"inline_keyboard": [
+            [{"text": "Toprak kuru", "callback_data": f"k:{aid}:k:{o['olay']}"},
+             {"text": "Islak / su birikmiş", "callback_data": f"k:{aid}:i:{o['olay']}"}],
+            [{"text": "Normal nemli", "callback_data": f"k:{aid}:n:{o['olay']}"},
+             {"text": "Bakmadım", "callback_data": f"k:{aid}:b:{o['olay']}"}]]}
+        telegram.gonder(token, chat_id, metin, kl)
+        soruldu[k] = gecmis + [bugun.isoformat()]
+        gonderilen += 1
+        if gonderilen >= 2:
+            break
+    for k in list(soruldu)[:-100]:
+        soruldu.pop(k)
 
 
 def gubre_bildir(token, chat_id, alanlar, gubre_sonuc, durum, bugun, adres):

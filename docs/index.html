@@ -767,6 +767,7 @@ function bilgiFormu(t, geom){
     <label>Toprak${secim('toprak', TOPRAK, p.toprak||'tinli')}</label>
     <label>Su tutma kapasitesi, mm/m (toprak analizin varsa; boşsa toprak türüne göre)<input type="number" name="su_tutma" min="30" max="300" step="1" inputmode="numeric" value="${esc(p.su_tutma||'')}" placeholder="${{kumlu:70,tinli:150,killi_tinli:170,killi:190}[p.toprak||'tinli']}"></label>
     ${p.toprak_not?`<p class="alt">${esc(p.toprak_not)}</p>`:''}
+    ${p.su_tutma_carpan&&p.su_tutma_carpan<1?`<label class="satir-kutu"><input type="checkbox" name="carpan_sil"> Toprak gözlemlerinden yapılan su tutma düzeltmesini (%${Math.round((1-p.su_tutma_carpan)*100)} düşük) kaldır</label>`:''}
     <fieldset class="damla-alan"><legend>Damla gübreleme ayarı için (yalnızca damla tarlalar)</legend>
       <label>Bir sektörün (aynı anda sulanan kısım) debisi, m³/saat<input type="number" name="damla_debi" min="1" max="2000" step="0.1" inputmode="decimal" value="${esc(p.damla_debi||'')}"></label>
       <label>Tarla kaç sektörde (parçada) sulanıyor<input type="number" name="sektor" min="1" max="50" step="1" inputmode="numeric" value="${esc(p.sektor||'')}"></label>
@@ -776,7 +777,7 @@ function bilgiFormu(t, geom){
     <div class="btns"><button value="iptal" formnovalidate>Vazgeç</button><button class="ana-btn" value="tamam">Kaydet</button></div>`,
   async fd=>{
     const yeni={ad:fd.get('ad').trim(), urun:fd.get('urun')||null, ekim:fd.get('ekim')||null, sulama:fd.get('sulama'), toprak:fd.get('toprak'), hasat:fd.get('hasat')||null, amac:fd.get('amac'),
-      damla_debi:fd.get('damla_debi')?Number(fd.get('damla_debi')):null, sektor:fd.get('sektor')?Number(fd.get('sektor')):null, enjektor:fd.get('enjektor')?Number(fd.get('enjektor')):null, su_tutma:fd.get('su_tutma')?Number(fd.get('su_tutma')):null};
+      ...(fd.get('carpan_sil')?{su_tutma_carpan:null}:{}), damla_debi:fd.get('damla_debi')?Number(fd.get('damla_debi')):null, sektor:fd.get('sektor')?Number(fd.get('sektor')):null, enjektor:fd.get('enjektor')?Number(fd.get('enjektor')):null, su_tutma:fd.get('su_tutma')?Number(fd.get('su_tutma')):null};
     if(yeni.urun && !yeni.ekim){ bildir('Ürün seçtiysen ekim tarihini de gir.'); return false }
     const id = t?.id || 't'+Date.now().toString(36);
     S.fc = await GH.degistir('docs/veri/alanlar.geojson', fc=>{
