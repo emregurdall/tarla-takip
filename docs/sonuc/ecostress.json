@@ -1,0 +1,309 @@
+{
+ "tmxlljdy1": [
+  {
+   "t": "2026-10-08",
+   "saat": "16:17",
+   "kaynak": "ecostress",
+   "granul": "ECOv002_L2T_LSTE_46830_015_35SNB_20261008T131738_0713_01",
+   "temiz": 0.0,
+   "piksel": 33
+  },
+  {
+   "t": "2026-10-12",
+   "saat": "14:45",
+   "kaynak": "ecostress",
+   "granul": "ECOv002_L2T_LSTE_46891_016_35SNB_20261012T114523_0713_01",
+   "temiz": 1.0,
+   "piksel": 33,
+   "lst": 31.3,
+   "hava": 27.1,
+   "dT": 4.1,
+   "ndvi": 0.928,
+   "goreli": -1.2
+  },
+  {
+   "t": "2026-12-04",
+   "saat": "10:18",
+   "kaynak": "ecostress",
+   "granul": "ECOv002_L2T_LSTE_47712_006_35SNB_20261204T071801_0713_01",
+   "temiz": 0.0,
+   "piksel": 33
+  },
+  {
+   "t": "2026-12-17",
+   "saat": "12:48",
+   "kaynak": "ecostress",
+   "granul": "ECOv002_L2T_LSTE_47916_016_35SNB_20261217T094806_0713_01",
+   "temiz": 0.0,
+   "piksel": 33
+  }
+ ],
+ "tmxllkfot": [
+  {
+   "t": "2026-10-08",
+   "saat": "16:17",
+   "kaynak": "ecostress",
+   "granul": "ECOv002_L2T_LSTE_46830_015_35SNB_20261008T131738_0713_01",
+   "temiz": 0.0,
+   "piksel": 12
+  },
+  {
+   "t": "2026-10-12",
+   "saat": "14:45",
+   "kaynak": "ecostress",
+   "granul": "ECOv002_L2T_LSTE_46891_016_35SNB_20261012T114523_0713_01",
+   "temiz": 1.0,
+   "piksel": 12,
+   "lst": 31.2,
+   "hava": 27.1,
+   "dT": 4.1,
+   "ndvi": 0.866,
+   "goreli": -1.3
+  },
+  {
+   "t": "2026-12-04",
+   "saat": "10:18",
+   "kaynak": "ecostress",
+   "granul": "ECOv002_L2T_LSTE_47712_006_35SNB_20261204T071801_0713_01",
+   "temiz": 0.0,
+   "piksel": 12
+  },
+  {
+   "t": "2026-12-17",
+   "saat": "12:48",
+   "kaynak": "ecostress",
+   "granul": "ECOv002_L2T_LSTE_47916_016_35SNB_20261217T094806_0713_01",
+   "temiz": 0.0,
+   "piksel": 12
+  }
+ ],
+ "tmxllljvh": [
+  {
+   "t": "2026-10-08",
+   "saat": "16:17",
+   "kaynak": "ecostress",
+   "granul": "ECOv002_L2T_LSTE_46830_015_35SNB_20261008T131738_0713_01",
+   "temiz": 0.0,
+   "piksel": 18
+  },
+  {
+   "t": "2026-10-12",
+   "saat": "14:45",
+   "kaynak": "ecostress",
+   "granul": "ECOv002_L2T_LSTE_46891_016_35SNB_20261012T114523_0713_01",
+   "temiz": 1.0,
+   "piksel": 18,
+   "lst": 34.8,
+   "hava": 27.1,
+   "dT": 7.7,
+   "ndvi": 0.247,
+   "goreli": 2.9
+  },
+  {
+   "t": "2026-12-04",
+   "saat": "10:18",
+   "kaynak": "ecostress",
+   "granul": "ECOv002_L2T_LSTE_47712_006_35SNB_20261204T071801_0713_01",
+   "temiz": 0.0,
+   "piksel": 18
+  },
+  {
+   "t": "2026-12-17",
+   "saat": "12:48",
+   "kaynak": "ecostress",
+   "granul": "ECOv002_L2T_LSTE_47916_016_35SNB_20261217T094806_0713_01",
+   "temiz": 0.0,
+   "piksel": 18
+  }
+ ],
+ "tmxllmeyx": [
+  {
+   "t": "2026-10-08",
+   "saat": "16:17",
+   "kaynak": "ecostress",
+   "granul": "ECOv002_L2T_LSTE_46830_015_35SNB_20261008T131738_0713_01",
+   "temiz": 0.0,
+   "piksel": 28
+  },
+  {
+   "t": "2026-10-12",
+   "saat": "14:45",
+   "kaynak": "ecostress",
+   "granul": "ECOv002_L2T_LSTE_46891_016_35SNB_20261012T114523_0713_01",
+   "temiz": 1.0,
+   "piksel": 28,
+   "lst": 35.2,
+   "hava": 27.1,
+   "dT": 8.1,
+   "ndvi": 0.66,
+   "goreli": 3.9
+  },
+  {
+   "t": "2026-12-04",
+   "saat": "10:18",
+   "kaynak": "ecostress",
+   "granul": "ECOv002_L2T_LSTE_47712_006_35SNB_20261204T071801_0713_01",
+   "temiz": 0.0,
+   "piksel": 28
+  },
+  {
+   "t": "2026-12-17",
+   "saat": "12:48",
+   "kaynak": "ecostress",
+   "granul": "ECOv002_L2T_LSTE_47916_016_35SNB_20261217T094806_0713_01",
+   "temiz": 0.0,
+   "piksel": 28
+  }
+ ],
+ "tmxlln9oc": [
+  {
+   "t": "2026-10-08",
+   "saat": "16:17",
+   "kaynak": "ecostress",
+   "granul": "ECOv002_L2T_LSTE_46830_015_35SNB_20261008T131738_0713_01",
+   "temiz": 0.0,
+   "piksel": 11
+  },
+  {
+   "t": "2026-10-12",
+   "saat": "14:45",
+   "kaynak": "ecostress",
+   "granul": "ECOv002_L2T_LSTE_46891_016_35SNB_20261012T114523_0713_01",
+   "temiz": 1.0,
+   "piksel": 11,
+   "lst": 32.5,
+   "hava": 27.1,
+   "dT": 5.4,
+   "ndvi": 0.913,
+   "goreli": 1.2
+  },
+  {
+   "t": "2026-12-04",
+   "saat": "10:18",
+   "kaynak": "ecostress",
+   "granul": "ECOv002_L2T_LSTE_47712_006_35SNB_20261204T071801_0713_01",
+   "temiz": 0.0,
+   "piksel": 11
+  },
+  {
+   "t": "2026-12-17",
+   "saat": "12:48",
+   "kaynak": "ecostress",
+   "granul": "ECOv002_L2T_LSTE_47916_016_35SNB_20261217T094806_0713_01",
+   "temiz": 0.0,
+   "piksel": 11
+  }
+ ],
+ "tmxllo2bm": [
+  {
+   "t": "2026-10-08",
+   "saat": "16:17",
+   "kaynak": "ecostress",
+   "granul": "ECOv002_L2T_LSTE_46830_015_35SNB_20261008T131738_0713_01",
+   "temiz": 0.0,
+   "piksel": 7
+  },
+  {
+   "t": "2026-10-12",
+   "saat": "14:45",
+   "kaynak": "ecostress",
+   "granul": "ECOv002_L2T_LSTE_46891_016_35SNB_20261012T114523_0713_01",
+   "temiz": 1.0,
+   "piksel": 7,
+   "lst": 36.4,
+   "hava": 27.1,
+   "dT": 9.2,
+   "ndvi": 0.278,
+   "goreli": 4.5
+  },
+  {
+   "t": "2026-12-04",
+   "saat": "10:18",
+   "kaynak": "ecostress",
+   "granul": "ECOv002_L2T_LSTE_47712_006_35SNB_20261204T071801_0713_01",
+   "temiz": 0.0,
+   "piksel": 7
+  },
+  {
+   "t": "2026-12-17",
+   "saat": "12:48",
+   "kaynak": "ecostress",
+   "granul": "ECOv002_L2T_LSTE_47916_016_35SNB_20261217T094806_0713_01",
+   "temiz": 0.0,
+   "piksel": 7
+  }
+ ],
+ "tmxllr3zn": [
+  {
+   "t": "2026-10-08",
+   "saat": "16:17",
+   "kaynak": "ecostress",
+   "granul": "ECOv002_L2T_LSTE_46830_015_35SNB_20261008T131738_0713_01",
+   "temiz": 0.0,
+   "piksel": 26
+  },
+  {
+   "t": "2026-10-12",
+   "saat": "14:45",
+   "kaynak": "ecostress",
+   "granul": "ECOv002_L2T_LSTE_46891_016_35SNB_20261012T114523_0713_01",
+   "temiz": 1.0,
+   "piksel": 26,
+   "lst": 34.8,
+   "hava": 28.9,
+   "dT": 5.9,
+   "ndvi": 0.101,
+   "goreli": 2.9
+  },
+  {
+   "t": "2026-12-04",
+   "saat": "10:18",
+   "kaynak": "ecostress",
+   "granul": "ECOv002_L2T_LSTE_47712_006_35SNB_20261204T071801_0713_01",
+   "temiz": 0.0,
+   "piksel": 26
+  },
+  {
+   "t": "2026-12-17",
+   "saat": "12:48",
+   "kaynak": "ecostress",
+   "granul": "ECOv002_L2T_LSTE_47916_016_35SNB_20261217T094806_0713_01",
+   "temiz": 0.0,
+   "piksel": 26
+  }
+ ],
+ "tmxlrz3jo": [
+  {
+   "t": "2026-10-08",
+   "saat": "16:17",
+   "kaynak": "ecostress",
+   "granul": "ECOv002_L2T_LSTE_46830_015_35SNB_20261008T131738_0713_01",
+   "temiz": 0.0,
+   "piksel": 3
+  },
+  {
+   "t": "2026-10-12",
+   "saat": "14:45",
+   "kaynak": "ecostress",
+   "granul": "ECOv002_L2T_LSTE_46891_016_35SNB_20261012T114523_0713_01",
+   "temiz": 0.0,
+   "piksel": 3
+  },
+  {
+   "t": "2026-12-04",
+   "saat": "10:18",
+   "kaynak": "ecostress",
+   "granul": "ECOv002_L2T_LSTE_47712_006_35SNB_20261204T071801_0713_01",
+   "temiz": 0.0,
+   "piksel": 3
+  },
+  {
+   "t": "2026-12-17",
+   "saat": "12:48",
+   "kaynak": "ecostress",
+   "granul": "ECOv002_L2T_LSTE_47916_016_35SNB_20261217T094806_0713_01",
+   "temiz": 0.0,
+   "piksel": 3
+  }
+ ]
+}
