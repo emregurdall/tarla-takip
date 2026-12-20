@@ -38,14 +38,19 @@ def _dizi_klasoru():
 def dizi_oku(aid):
     try:
         with np.load(os.path.join(_dizi_klasoru(), f"{aid}.npz")) as z:
-            return {"t": str(z["t"]), "epsg": int(z["epsg"]), "x0": float(z["x0"]), "y1": float(z["y1"]), "ndvi": z["ndvi"]}
+            d = {"t": str(z["t"]), "epsg": int(z["epsg"]), "x0": float(z["x0"]), "y1": float(z["y1"]), "ndvi": z["ndvi"]}
+            if "ndre" in z.files:
+                d["ndre"] = z["ndre"]
+            return d
     except (FileNotFoundError, KeyError, ValueError, OSError):
         return None
 
 
 def dizi_yaz(aid, d):
     os.makedirs(_dizi_klasoru(), exist_ok=True)
-    np.savez_compressed(os.path.join(_dizi_klasoru(), f"{aid}.npz"), t=d["t"], epsg=d["epsg"], x0=d["x0"], y1=d["y1"], ndvi=d["ndvi"])
+    ek = {"ndre": d["ndre"]} if d.get("ndre") is not None else {}
+    np.savez_compressed(os.path.join(_dizi_klasoru(), f"{aid}.npz"), t=d["t"], epsg=d["epsg"], x0=d["x0"], y1=d["y1"],
+                        ndvi=d["ndvi"], **ek)
 
 DURUM_ADI = {"acil": "🔴 Sulama zamanı", "yakin": "🟠 Sulama yaklaşıyor", "izle": "🟡 Bu hafta sulama",
              "iyi": "🟢 Su yeterli", "sezon_disi": "⚪ Sezon dışı", "eksik": "⚪ Bilgi eksik"}
@@ -349,6 +354,13 @@ def main():
 
     # ---------- 4. Yorum ve uyarılar ----------
     cikti, tum_uyari = [], []
+    # Aynı uydu geçişinde her yeşil tarlanın klorofil (NDRE) değişimi: hepsi birden düştüyse sebep ışık/atmosferdir
+    dre_gun = {}
+    for aid, liste in gozlem.items():
+        tz = [o for o in liste if o.get("ndre") is not None and o.get("ndvi") is not None]
+        for i in range(1, len(tz)):
+            if tz[i]["ndvi"] >= 0.3 and 0 < (dt.date.fromisoformat(tz[i]["t"]) - dt.date.fromisoformat(tz[i - 1]["t"])).days <= 30:
+                dre_gun.setdefault(tz[i]["t"], {})[aid] = tz[i]["ndre"] - tz[i - 1]["ndre"]
     for a in alanlar:
         p, b = a["p"], bilanco.get(a["id"], {"durum": "eksik"})
         temiz = [o for o in gozlem.get(a["id"], []) if o.get("ndvi") is not None]
@@ -361,7 +373,8 @@ def main():
             dt_temiz = [o for o in gozlem.get(d["id"], []) if o.get("ndvi") is not None]
             if dt_temiz and temiz and abs((dt.date.fromisoformat(dt_temiz[-1]["t"]) - dt.date.fromisoformat(temiz[-1]["t"])).days) <= 6:
                 kardes.append(dt_temiz[-1]["ndvi"])
-        yorumlar, uyarilar = yorum.uret(p, b, gozlem.get(a["id"], []), kardes, bugun)
+        diger_dre = [v for k, v in dre_gun.get(temiz[-1]["t"] if temiz else "", {}).items() if k != a["id"]]
+        yorumlar, uyarilar = yorum.uret(p, b, gozlem.get(a["id"], []), kardes, bugun, diger_dre)
         try:
             sz, sz_uyari, sz_ek = yorum.susuzluk(p, b, gozlem.get(a["id"], []), isil.get(a["id"], []), bugun)
         except Exception as e:

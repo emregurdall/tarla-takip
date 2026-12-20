@@ -572,7 +572,7 @@ def sezon_toplam(adimlar):
 def hesapla(alan, p, hava, gozlem, su, kayitlar, kardes, alan_da, bugun, simdi_saat=None, mesgul=()):
     """Bir tarlanın gübre durumu (veri.json'a yazılır) ya da None."""
     urun = p.get("urun")
-    if urun not in ("bugday", "arpa", "misir") or not p.get("ekim") or p.get("hasat"):
+    if urun not in ("bugday", "arpa", "misir") or not p.get("ekim") or (p.get("hasat") or "") > p["ekim"]:
         return None
     ekim = dt.date.fromisoformat(p["ekim"])
     if ekim > bugun + dt.timedelta(days=30):

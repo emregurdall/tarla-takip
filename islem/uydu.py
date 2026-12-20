@@ -269,7 +269,20 @@ def isle_item(item, alanlar, resim_klasoru, onceki=None):
                             kat_f = np.where(icinde, np.where(ikisi, 1, np.where(su, 3, 2)), 0).astype(np.uint8)
                             png_kaydet(d - m, kat_f, t10, crs, FARK_RENK, os.path.join(klasor, f"{tarih}_fark.png"))
                             kayit["fark"] = True
-                    dizi = {"t": tarih, "epsg": epsg, "x0": x0, "y1": y1, "ndvi": ndvi.astype(np.float16)}
+                            # Klorofil (NDRE) bölgesel düşüşü: yeşillik yerindeyken tarlanın bir kısmında klorofil düşmüş
+                            if ndre is not None and o.get("ndre") is not None and o["ndre"].shape == ndre.shape:
+                                pr = o["ndre"].astype(np.float32)
+                                ikisi_r = ikisi & ~np.isnan(pr) & ~np.isnan(ndre)
+                                if ikisi_r.sum() >= 0.5 * n_ic:
+                                    dr = np.where(ikisi_r, ndre - pr, np.nan)
+                                    mr = float(np.nanmedian(dr))
+                                    sari = _komsu_filtre(ikisi_r & (dr < mr - 0.06) & (d > m - 0.06) & (p >= 0.3))
+                                    kayit.update({"klorofil_dus": round(float(sari.sum()) / int(ikisi_r.sum()), 3),
+                                                  "klorofil_ha": round(sari.sum() * 0.01, 2), "klorofil_med": round(mr, 3)})
+                                    if sari.sum() >= 0.02 * ikisi_r.sum():
+                                        kayit["klorofil_yon"] = _yer(sari, ikisi_r, W, H)
+                    dizi = {"t": tarih, "epsg": epsg, "x0": x0, "y1": y1, "ndvi": ndvi.astype(np.float16),
+                            "ndre": ndre.astype(np.float16) if ndre is not None else None}
                 sonuc[alan["id"]] = (kayit, dizi)
         finally:
             for d in ds.values():

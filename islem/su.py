@@ -58,7 +58,9 @@ def bilanco(ozellik, hava, gozlemler, sulamalar, bugun):
         return {"durum": "eksik"}
     ekim = _tarih(ozellik["ekim"])
     sezon = sum(u["evre"])
-    hasat = _tarih(ozellik["hasat"]) if ozellik.get("hasat") else ekim + dt.timedelta(days=sezon + 10)
+    hasat = _tarih(ozellik["hasat"]) if ozellik.get("hasat") else None
+    if hasat is None or hasat <= ekim:  # eski sezonun hasadı: yeni ekimde dikkate alma
+        hasat = ekim + dt.timedelta(days=sezon + 10)
     if bugun < ekim:
         return {"durum": "sezon_disi", "neden": "ekilmedi"}
     if bugun > hasat:

@@ -124,6 +124,7 @@ svg text{fill:var(--soluk);font:12px Barlow,sans-serif}
 .gplan td:nth-child(2){white-space:normal}
 .karisim{--d:#2f9e57;margin-top:10px}.karisim ul{margin:4px 0 6px;padding-left:18px;font-size:14px}.karisim li{margin:3px 0}
 .tank{border-top:1px solid var(--cizgi);padding:8px 0}.tank .tad{display:inline;margin:0}
+.satir-kutu{display:flex!important;align-items:center;gap:8px;color:var(--ink)!important}.satir-kutu input{min-height:0!important;width:20px;height:20px}
 .damla-alan{border:1px solid var(--cizgi);border-radius:10px;padding:8px 10px;display:grid;gap:8px}.damla-alan legend{font-size:13px;color:var(--soluk);padding:0 4px}.gplan td:last-child{text-align:left;white-space:nowrap}
 </style>
   <section id="panel" aria-live="polite"><p>Yükleniyor…</p></section>
@@ -185,7 +186,7 @@ const gunFark = (a,b) => Math.round((Date.parse(b)-Date.parse(a))/864e5);
 const b64yap = s => {const b=new TextEncoder().encode(s); let t=''; for(let i=0;i<b.length;i+=0x8000) t+=String.fromCharCode(...b.subarray(i,i+0x8000)); return btoa(t)};
 const b64coz = s => new TextDecoder().decode(Uint8Array.from(atob(s.replace(/\s/g,'')), c=>c.charCodeAt(0)));
 
-const S = {veri:null, fc:{type:'FeatureCollection',features:[]}, sulamalar:[], tg:[], gubreler:[], tgGubre:[], sezonDuz:{}, secili:null, katman: ls.get('katman')||'ndvi', tarih:null, katmanlar:{}, cizim:null, yuklendi:0};
+const S = {veri:null, fc:{type:'FeatureCollection',features:[]}, sulamalar:[], tg:[], gubreler:[], tgGubre:[], hasatlar:[], tgHasat:[], sezonDuz:{}, secili:null, katman: ls.get('katman')||'ndvi', tarih:null, katmanlar:{}, cizim:null, yuklendi:0};
 
 function bildir(m, sure=4500){const b=$('#bildirim'); b.textContent=m; b.style.display='block'; clearTimeout(bildir.t); bildir.t=setTimeout(()=>b.style.display='none', sure)}
 
@@ -284,14 +285,16 @@ function izle(){
 async function getir(yol){const r=await fetch(yol+'?t='+Date.now(), {cache:'no-store'}); if(!r.ok) throw new Error(r.status); return r.json()}
 async function yukle(){
   const tk = !!GH.token;
-  const [v, fc, sul, tg, sz, gb, tgb] = await Promise.allSettled([
+  const [v, fc, sul, tg, sz, gb, tgb, hs, tgh] = await Promise.allSettled([
     tk ? GH.ham('docs/sonuc/veri.json').catch(()=>getir('sonuc/veri.json')) : getir('sonuc/veri.json'),
     tk ? GH.oku('docs/veri/alanlar.geojson').then(x=>x.veri) : getir('veri/alanlar.geojson'),
     tk ? GH.oku('docs/veri/sulamalar.json').then(x=>x.veri) : getir('veri/sulamalar.json'),
     tk ? GH.ham('docs/sonuc/tg_sulamalar.json').catch(()=>getir('sonuc/tg_sulamalar.json')) : getir('sonuc/tg_sulamalar.json'),
     tk ? GH.oku('docs/veri/sezonlar.json').then(x=>x.veri).catch(()=>({})) : getir('veri/sezonlar.json').catch(()=>({})),
     tk ? GH.oku('docs/veri/gubreler.json').then(x=>x.veri||[]).catch(()=>[]) : getir('veri/gubreler.json').catch(()=>[]),
-    tk ? GH.ham('docs/sonuc/tg_gubreler.json').catch(()=>getir('sonuc/tg_gubreler.json')).catch(()=>[]) : getir('sonuc/tg_gubreler.json').catch(()=>[])]);
+    tk ? GH.ham('docs/sonuc/tg_gubreler.json').catch(()=>getir('sonuc/tg_gubreler.json')).catch(()=>[]) : getir('sonuc/tg_gubreler.json').catch(()=>[]),
+    tk ? GH.oku('docs/veri/hasatlar.json').then(x=>x.veri||[]).catch(()=>[]) : getir('veri/hasatlar.json').catch(()=>[]),
+    tk ? GH.ham('docs/sonuc/tg_hasatlar.json').catch(()=>getir('sonuc/tg_hasatlar.json')).catch(()=>[]) : getir('sonuc/tg_hasatlar.json').catch(()=>[])]);
   S.veri = v.status==='fulfilled' ? v.value : null;
   if(fc.status==='fulfilled' && fc.value) S.fc = fc.value;
   else if(tk){ try{S.fc=await getir('veri/alanlar.geojson')}catch{} if(fc.reason?.status===401) bildir(hataMetni(fc.reason), 8000) }
@@ -300,6 +303,8 @@ async function yukle(){
   if(sz.status==='fulfilled' && sz.value && typeof sz.value==='object'){ S.sezonDuz = sz.value; S.sezonDuzVar = true }
   if(gb.status==='fulfilled' && Array.isArray(gb.value)) S.gubreler = gb.value;
   if(tgb.status==='fulfilled' && Array.isArray(tgb.value)) S.tgGubre = tgb.value;
+  if(hs.status==='fulfilled' && Array.isArray(hs.value)) S.hasatlar = hs.value;
+  if(tgh.status==='fulfilled' && Array.isArray(tgh.value)) S.tgHasat = tgh.value;
   S.yuklendi = Date.now();
   const v2=S.veri;
   $('#meta').textContent = v2 ? `Güncelleme ${uzun(v2.guncelleme.slice(0,10))} ${v2.guncelleme.slice(11,16)}` + (v2.son_goruntu?` · son uydu geçişi ${kisa(v2.son_goruntu)}`:'') + (v2.telegram?' · Telegram bağlı':'') : 'Henüz hesaplama yapılmadı';
@@ -444,6 +449,9 @@ function detay(){
     <h3>Geçmiş yıllar</h3>
     ${gecmisBolumu(t)}
 
+    <h3>Hasatlar</h3>
+    ${hasatBolumu(t)}
+
     <h3>Sulamalar</h3>
     <ul class="sulist">${sul.length?sul.slice(0,12).map(x=>`<li><span>${uzun(x.t)} <small>${x.mm?x.mm+' mm':'varsayılan'}${x.tg?' · Telegram':''}</small></span>${x.tg?'':`<button type="button" data-sulsil="${x.i}" aria-label="Kaydı sil">Sil</button>`}</li>`).join(''):'<li><small>Bu tarla için kayıt yok. Su hesabının doğru olması için her sulamayı kaydet.</small></li>'}</ul>
     <button class="ana-btn" data-sulekle>+ Sulama kaydet</button>
@@ -515,6 +523,34 @@ function karisimKutusu(k){
     ${k.kavanoz?`<small>${esc(k.kavanoz)}</small>`:''}
     ${(k.ayri||[]).map(a=>`<span class="gsatir">⚠️ <b>Ayrı sulamada${a.gun?` (${uzun(a.gun)})`:''}:</b> ${a.kalemler.map(kalemMetni).join(', ')}</span><small>${esc(a.neden||'')}</small>`).join('')}
   </div>`;
+}
+function hasatKayitlari(t){
+  return [...S.hasatlar.map((x,i)=>({...x, i})), ...S.tgHasat.map(x=>({...x, tg:true}))].filter(x=>x.alan===t.id).sort((a,b)=>b.t.localeCompare(a.t));
+}
+function hasatBolumu(t){
+  const k=hasatKayitlari(t), da=t.ha*10;
+  return `<ul class="sulist">${k.length?k.map(x=>`<li><span>${uzun(x.t)} · ${esc(URUN[x.urun]||'ürün girilmedi')}${x.ton?` · <b>${sayi(x.ton)} ton</b> <small>${sayi((x.ton/da).toFixed(2))} ton/da${x.romork?` · ${x.romork} römork`:''}</small>`:' <small>miktar girilmedi</small>'}${x.not?` <small>${esc(x.not)}</small>`:''}${x.tg?' <small>Telegram</small>':''}</span>${x.tg?'':`<button type="button" data-hasatsil="${x.i}" aria-label="Kaydı sil">Sil</button>`}</li>`).join('')
+    :'<li><small>Henüz hasat kaydı yok. Eski yılların hasatlarını da girebilirsin; birkaç yıl sonra hangi tarla, ekim tarihi ve gübre programının daha çok verim verdiği görülür.</small></li>'}</ul>
+    <button data-hasatekle>+ Hasat kaydet</button>`;
+}
+function hasatFormu(t){
+  const p=t.p;
+  pencere(`<h2>Hasat kaydet</h2><p>${esc(t.ad)} · ${(t.ha*10).toFixed(0)} dekar</p>
+    <label>Hasat tarihi<input type="date" name="t" required value="${bugun()}" max="${bugun()}"></label>
+    <label>Ürün${secim('urun', URUN, p.urun, 'Seç')}</label>
+    <label>Toplam ton (kantar ya da tahmin)<input type="number" name="ton" min="0" max="100000" step="0.1" inputmode="decimal"></label>
+    <label>Römork sayısı (isteğe bağlı)<input type="number" name="romork" min="0" max="10000" step="1" inputmode="numeric"></label>
+    <label>Not (isteğe bağlı: kuru madde, nem, çeşit…)<input name="not" maxlength="120"></label>
+    ${p.ekim?`<label class="satir-kutu"><input type="checkbox" name="kapat" checked> Bu sezonun hasadı (${uzun(p.ekim)} ekimi): su ve gübre takibini durdur</label>`:''}
+    <div class="btns"><button value="iptal" formnovalidate>Vazgeç</button><button class="ana-btn" value="tamam">Kaydet</button></div>`,
+  async fd=>{
+    const tarih=fd.get('t'), kapat=fd.get('kapat') && p.ekim && tarih>p.ekim;
+    const kayit={alan:t.id, t:tarih, urun:fd.get('urun')||null, ekim:kapat?p.ekim:null,
+      ton:fd.get('ton')?Number(String(fd.get('ton')).replace(',','.')):null, romork:fd.get('romork')?Number(fd.get('romork')):null, not:fd.get('not')||null};
+    S.hasatlar = await GH.degistir('docs/veri/hasatlar.json', a=>[...(Array.isArray(a)?a:[]), kayit], `${t.ad}: hasat ${tarih}`);
+    if(kapat) S.fc = await GH.degistir('docs/veri/alanlar.geojson', fc=>{ const f=fc.features.find(x=>String(x.id)===t.id); if(f) f.properties={...f.properties, hasat:tarih}; return fc }, `${t.ad}: hasat tarihi`);
+    ciz(); bildir('Hasat kaydedildi.');
+  });
 }
 function gubreFormu(t, tamam){
   const h=t.s?.gubre?.bu_hafta||{};
@@ -837,7 +873,7 @@ function sec_(id){ S.secili=id; S.tarih=null; history.replaceState(null,'',id?'#
   if(id && innerWidth<=880) $('#panel').scrollIntoView({behavior:'smooth'});
   if(id){ const k=S.katmanlar[id]; if(k) harita.fitBounds(k.getBounds(), {padding:[30,30], maxZoom:17}) } }
 $('#panel').addEventListener('click', e=>{
-  const el=e.target.closest('[data-sec],[data-geri],[data-katman],[data-tarih],[data-sulekle],[data-sulsil],[data-bilgi],[data-sinir],[data-sil],[data-sezon],[data-gubrekle],[data-gubretamam],[data-gubresil]'); if(!el) return;
+  const el=e.target.closest('[data-sec],[data-geri],[data-katman],[data-tarih],[data-sulekle],[data-sulsil],[data-bilgi],[data-sinir],[data-sil],[data-sezon],[data-gubrekle],[data-gubretamam],[data-gubresil],[data-hasatekle],[data-hasatsil]'); if(!el) return;
   const t=tarlalar().find(x=>x.id===S.secili);
   if(el.dataset.sec!=null) sec_(el.dataset.sec);
   else if(el.dataset.geri!=null) sec_(null);
@@ -845,6 +881,12 @@ $('#panel').addEventListener('click', e=>{
   else if(el.dataset.tarih){ S.tarih=el.dataset.tarih; if(el.dataset.isil) S.katman='isil'; else if(S.katman==='yok' || (S.katman==='isil' && !el.closest('.tarihler'))) S.katman='ndvi'; ciz() }
   else if(el.dataset.sulekle!=null){ if(yetki()) sulamaFormu(t) }
   else if(el.dataset.gubrekle!=null){ if(yetki()) gubreFormu(t, false) }
+  else if(el.dataset.hasatekle!=null){ if(yetki()) hasatFormu(t) }
+  else if(el.dataset.hasatsil!=null && yetki()){
+    const k=S.hasatlar[+el.dataset.hasatsil];
+    GH.degistir('docs/veri/hasatlar.json', a=>{ let sil=false; return (a||[]).filter(x=>{ if(!sil && x.alan===k.alan && x.t===k.t && x.ton===k.ton){ sil=true; return false } return true }) }, `${t.ad}: hasat kaydı silindi`)
+      .then(a=>{S.hasatlar=a; ciz(); bildir('Kayıt silindi.')}).catch(err=>bildir(hataMetni(err), 8000));
+  }
   else if(el.dataset.gubretamam!=null){ if(yetki()) gubreFormu(t, true) }
   else if(el.dataset.gubresil!=null && yetki()){
     const k=S.gubreler[+el.dataset.gubresil];

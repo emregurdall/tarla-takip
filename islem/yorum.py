@@ -30,7 +30,7 @@ def _ortu(n):
     return "bitki örtüsü çok yoğun ve canlı"
 
 
-def uret(ozellik, su, gozlemler, kardesler, bugun):
+def uret(ozellik, su, gozlemler, kardesler, bugun, diger_dre=()):
     """Döner: (yorum cümleleri listesi, uyarı listesi)
 
     kardesler: aynı ürün ve yakın ekim tarihli diğer tarlaların son NDVI değerleri
@@ -80,12 +80,29 @@ def uret(ozellik, su, gozlemler, kardesler, bugun):
             if (o.get("ndre") is not None and son.get("ndre") is not None and sezonda
                     and evre in ("gelisme", "orta") and kac <= 10):
                 dre = son["ndre"] - o["ndre"]
-                if -dre >= KLOROFIL_DUSUS and fark > -0.04:
+                genel = (len(diger_dre) >= 2 and sorted(diger_dre)[len(diger_dre) // 2] <= -0.7 * KLOROFIL_DUSUS)
+                if -dre >= KLOROFIL_DUSUS and fark > -0.04 and genel:
+                    yorum.append(f"Klorofil göstergesi (NDRE) {o['ndre']:.2f} → {son['ndre']:.2f} düştü, ama aynı gün diğer tarlalarda da "
+                                 "benzer düşüş var; büyük olasılıkla ışık ya da hava (pus, nem) etkisi. Bir sonraki görüntüde tekrar bakılacak.")
+                elif -dre >= KLOROFIL_DUSUS and fark > -0.04:
                     yorum.append(f"Yeşil örtü yerinde ama klorofil göstergesi (NDRE) {o['ndre']:.2f} → {son['ndre']:.2f} düştü: "
                                  "yapraklarda sararma başlıyor olabilir. Azot eksikliği, pas gibi yaprak hastalıkları "
                                  "ya da kök sorunu olabilir; yaprakları yakından kontrol et.")
                     uyari.append({"anahtar": f"klorofil:{son['t']}", "seviye": "saglik",
                                   "metin": f"Klorofil (NDRE) {g} günde {o['ndre']:.2f} → {son['ndre']:.2f} düştü; yapraklarda sararma başlıyor olabilir (azot, hastalık?)."})
+        kd = son.get("klorofil_dus") or 0
+        if (kd >= GERILEME_ORAN and (son.get("klorofil_ha") or 0) >= GERILEME_HA and sezonda
+                and evre in ("gelisme", "orta") and kac <= 10):
+            dekar = round(son["klorofil_ha"] * 10)
+            yer = son.get("klorofil_yon")
+            yer_s = "dağınık lekeler halinde" if yer == "dağınık" else f"{yer} tarafında" if yer else ""
+            yorum.append(f"Tarlanın yaklaşık {dekar} dekarlık bir kısmında ({yer_s}) yeşillik yerinde ama klorofil (NDRE) geri kalanına "
+                         "göre belirgin düştü: o bölgede sararma başlıyor olabilir. Azot eksikliği (özellikle su birikintisi ya da "
+                         "yıkanma olan yerlerde), pas gibi yaprak hastalığı ya da zararlı olabilir; haritada Klorofil katmanına bak "
+                         "ve yerinde yaprakları kontrol et.")
+            uyari.append({"anahtar": f"klorofil_bolge:{son['t']}", "seviye": "saglik",
+                          "metin": f"Klorofil düşüşü: yaklaşık {dekar} dekarlık kısımda ({yer_s}) yeşillik yerinde ama yapraklar "
+                                   "sararıyor olabilir. Klorofil katmanına bak, yerinde kontrol et."})
         if sezonda and son["ndvi"] > 0.4 and son["ndmi"] < 0.0 and evre in ("gelisme", "orta"):
             yorum.append(f"Yaprak nemi (NDMI {son['ndmi']:.2f}) düşük.")
 

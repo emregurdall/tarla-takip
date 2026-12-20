@@ -63,6 +63,14 @@ Her saat, ekili her buğday, arpa ve mısır tarlası için bu haftanın gübres
 - **Damlada karıştırma ve tanklar:** Aynı sulamada verilecek gübreler, birbirini çöktürmüyorsa (kalsiyum–sülfat, kalsiyum–fosfat, fosfat–çinko çifti yoksa) birlikte önerilir ve nedeni yazılır; çöktürenler ayrı sulamaya alınır (`islem/gubre_karisim.py`). 3 × 1 ton tank: Tank 1 azot (üre, amonyum sülfat, amonyum nitrat), Tank 2 potasyum–fosfor (potasyum sülfat, MAP, potasyum nitrat), Tank 3 mikro besin (çinko sülfat, borik asit). Her tank için gübre kg'ı, su litresi ve çözme sırası verilir; bir tank tek dolumda yetmezse fazlası boş tanka ya da 4 gün sonraki sulamaya kalır. Tarla bilgilerine sektör debisi, sektör sayısı ve enjeksiyon debisi girilirse enjeksiyon süresi, sulama suyundaki derişim ve verilen su (mm) da hesaplanır.
 - **Fosfor (MAP):** Sulama suyu analizi gelene kadar damladan verilmez (`islem/gubre_ayar.py` içinde `SU_ANALIZI_VAR`).
 
+## Hasat kaydı
+
+Botta 🌾 Hasat kaydet (tarla → gün → toplam ton ya da "58 römork 9") ya da sitede tarla sayfasındaki "Hasatlar" bölümü. Bu sezonun hasadıysa tarlanın hasat tarihi de yazılır; su ve gübre takibi durur. Ton/dekar hesaplanır, önceki hasatlarla karşılaştırılır. Eski yılların hasatları da sitede girilebilir. Kayıtlar: `docs/veri/hasatlar.json` (site), `docs/sonuc/tg_hasatlar.json` (bot).
+
+## Klorofil uyarısı
+
+Tarlanın tamamında NDRE önceki bulutsuz görüntüye göre 0,05 düşerse ve yeşillik yerindeyse uyarır. Aynı uydu geçişinde diğer tarlalarda da benzer düşüş varsa (ışık/pus etkisi) uyarmaz, yorumda belirtir. Ayrıca tarlanın bir kısmında (en az %3 ve 2 dekar) yeşillik yerindeyken klorofil geri kalanına göre belirgin düşerse bölgesel uyarı verir. Çıkış ve olgunlaşma dönemlerinde uyarmaz.
+
 ## Kurulum (bir kez)
 
 ### 1. GitHub hesabı ve depo

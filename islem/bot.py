@@ -40,11 +40,12 @@ MIKTAR = [5, 7.5, 10, 13, 15, 18, 20, 25, 30]
 MIKRO = [0.5, 1, 1.5, 2, 3]
 MM = [20, 30, 40, 60, 80, 100]
 VARS_MM = {"salma": 70, "damla": 30}
-ANA_KLAVYE = {"keyboard": [[{"text": "🧪 Gübre kaydet"}, {"text": "💧 Sulama kaydet"}],
+ANA_KLAVYE = {"keyboard": [[{"text": "🧪 Gübre kaydet"}, {"text": "💧 Sulama kaydet"}, {"text": "🌾 Hasat kaydet"}],
                            [{"text": "📅 Bu hafta gübre"}, {"text": "📋 Durum"}]],
               "resize_keyboard": True, "is_persistent": True}
 KOMUTLAR = [("gubre", "Bu haftanın gübre önerileri"), ("kaydet", "Gübre kaydet"),
-            ("sula", "Sulama kaydet"), ("durum", "Tüm tarlaların durumu")]
+            ("sula", "Sulama kaydet"), ("hasat", "Hasat kaydet"), ("durum", "Tüm tarlaların durumu")]
+URUN_ADI = {"bugday": "Buğday", "arpa": "Arpa", "misir": "Mısır"}
 DURUM_ADI = {"acil": "🔴 Sulama zamanı", "yakin": "🟠 Sulama yaklaşıyor", "izle": "🟡 Bu hafta sulama",
              "iyi": "🟢 Su yeterli", "eksik": "⚪ Bilgi eksik", "sezon_disi": "⚪ Ekili değil"}
 GUN_ADLARI = ["Bugün", "Dün", "Evvelsi gün", "3 gün önce"]
@@ -212,7 +213,7 @@ class Bot:
             if tur == "g" and h.get("karar") == "uygula":
                 etiket += f" · {dt.date.fromisoformat(h['gun']).strftime('%d.%m')}"
             dugmeler.append(ib(etiket, f"{tur}:{a['id']}"))
-        baslik = "🧪 Hangi tarlaya gübre verdin?" if tur == "g" else "💧 Hangi tarlayı suladın?"
+        baslik = {"g": "🧪 Hangi tarlaya gübre verdin?", "s": "💧 Hangi tarlayı suladın?", "h": "🌾 Hangi tarlayı hasat ettin?"}[tur]
         return baslik, {"inline_keyboard": satirla(dugmeler, 2) + [[ib("✖ Kapat", "x")]]}
 
     def tarih_menusu(self, onek, bugun):
@@ -273,6 +274,46 @@ class Bot:
         return (f"✅ Sulama kaydedildi: <b>{kacis(a['ad'])}</b>, {tarih.strftime('%d.%m.%Y')}"
                 + (f", {sayi(mm)} mm" if mm else " (varsayılan miktar)") + "\nSu hesabı birkaç dakika içinde yenilenir.")
 
+    def hasat_kaydet(self, a, tarih, ton, u, romork=None):
+        p = a["p"]
+        ekim = p.get("ekim") if p.get("ekim") and p["ekim"] < tarih.isoformat() else None
+        kayit = {"alan": a["id"], "t": tarih.isoformat(), "urun": p.get("urun") if ekim else None, "ekim": ekim,
+                 "ton": ton, "kaynak": "telegram", "u": u}
+        if romork:
+            kayit["romork"] = romork
+        self.tazele(zorla=True)
+        yol_h = os.path.join(SONUC, "tg_hasatlar.json")
+        liste = oku(yol_h, [])
+        if any(k.get("u") == u for k in liste):
+            return "Bu hasat zaten kaydedildi."
+        yaz(yol_h, liste + [kayit])
+        dosyalar = [yol_h]
+        if ekim:  # tarlanın sezonunu kapat (su ve gübre takibi durur)
+            yol_a = os.path.join(VERI, "alanlar.geojson")
+            fc = oku(yol_a, {"features": []})
+            for f in fc.get("features", []):
+                if str(f.get("id") or (f.get("properties") or {}).get("id")) == a["id"]:
+                    f["properties"]["hasat"] = tarih.isoformat()
+            yaz(yol_a, fc)
+            dosyalar.append(yol_a)
+        self.gonder_depo(dosyalar, f"Telegram: {a['ad']} hasat {tarih.isoformat()}")
+        self.tetik_zamani = time.time() + 20
+        _, v = self.hesap()
+        dekar = (v.get(a["id"]) or {}).get("dekar")
+        metin = f"✅ Hasat kaydedildi: <b>{kacis(a['ad'])}</b>, {tarih.strftime('%d.%m.%Y')}"
+        if kayit["urun"]:
+            metin += f", {URUN_ADI.get(kayit['urun'], kayit['urun'])}"
+        if ton:
+            metin += f", {sayi(ton)} ton" + (f" ({sayi(round(ton / dekar, 2))} ton/da)" if dekar else "")
+        once = [k for k in oku(os.path.join(SONUC, "tg_hasatlar.json"), []) + oku(os.path.join(VERI, "hasatlar.json"), [])
+                if k.get("alan") == a["id"] and k.get("ton") and k.get("u") != u and k.get("urun") == kayit["urun"]]
+        if once and dekar:
+            metin += "\nÖnceki hasatlar: " + ", ".join(
+                f"{k['t'][:4]}: {sayi(round(k['ton'] / dekar, 2))} ton/da" for k in sorted(once, key=lambda k: k["t"])[-5:])
+        if ekim:
+            metin += "\nBu tarlanın su ve gübre takibi durdu. Yeni ekimde ürünü ve ekim tarihini gir."
+        return metin
+
     # ---------- olaylar ----------
     def isle(self, up):
         if "callback_query" in up:
@@ -293,6 +334,31 @@ class Bot:
         n = re.sub(r"[^\w\s/.,:-]", "", telegram.norm(metin)).strip()
         self.tazele()
         bek = self.bekleyen.pop(cid, None)
+        if bek and bek[0] == "h":
+            a = self.alan(bek[1])
+            t = dt.date.fromisoformat(bek[2])
+            m = re.fullmatch(r"(\d+(?:[.,]\d+)?)\s*(ton|t)?", n)
+            r = re.fullmatch(r"(\d+)\s*romork\s*(?:x|\*)?\s*(\d+(?:[.,]\d+)?)?\s*(ton|t)?", n)
+            if n in ("yok", "bilmiyorum", "bilinmiyor", "-"):
+                return telegram.gonder(self.token, cid, self.hasat_kaydet(a, t, None, up["update_id"]))
+            if r and r[2]:
+                adet, birim = int(r[1]), float(r[2].replace(",", "."))
+                return telegram.gonder(self.token, cid, self.hasat_kaydet(a, t, round(adet * birim, 1), up["update_id"], adet))
+            if r:
+                self.bekleyen[cid] = ("hr", a["id"], bek[2], int(r[1]))
+                return telegram.gonder(self.token, cid, f"{r[1]} römork. Bir römork ortalama kaç ton? Sayıyı yaz.")
+            if m:
+                return telegram.gonder(self.token, cid, self.hasat_kaydet(a, t, float(m[1].replace(",", ".")), up["update_id"]))
+            if re.search(r"\d", n):  # sayı var ama anlaşılmadı: tekrar sor
+                self.bekleyen[cid] = bek
+                return telegram.gonder(self.token, cid, "Anlayamadım. Toplam tonu yaz (örn. <code>520</code>) ya da römorkla "
+                                       "(örn. <code>58 römork 9</code>). Bilmiyorsan <code>yok</code> yaz.")
+            # başka bir komut yazıldı: hasat beklemesini bırak, komutu işle
+        if bek and bek[0] == "hr" and re.fullmatch(r"\d+([.,]\d+)?", n):
+            a = self.alan(bek[1])
+            birim = float(n.replace(",", "."))
+            return telegram.gonder(self.token, cid, self.hasat_kaydet(a, dt.date.fromisoformat(bek[2]), round(bek[3] * birim, 1),
+                                                                      up["update_id"], bek[3]))
         if bek and re.fullmatch(r"\d+([.,]\d+)?", n):
             x = float(n.replace(",", "."))
             a = self.alan(bek[1])
@@ -311,6 +377,7 @@ class Bot:
                 "Aşağıdaki düğmelerle kayıt yapabilirsin:\n"
                 "🧪 <b>Gübre kaydet</b>: tarla → gübre → miktar → gün\n"
                 "💧 <b>Sulama kaydet</b>: tarla → miktar → gün\n"
+                "🌾 <b>Hasat kaydet</b>: tarla → gün → toplam ton (ya da römork sayısı)\n"
                 "📅 <b>Bu hafta gübre</b>: tüm tarlaların bu haftaki gübre önerisi\n"
                 "📋 <b>Durum</b>: tüm tarlaların su durumu\n\n"
                 "Yazarak da olur: <code>gübre 70lik tamam</code>, <code>sula Evin Önü 60 dün</code>\n"
@@ -323,6 +390,8 @@ class Bot:
             return telegram.gonder(self.token, cid, *self.tarla_menusu("g"))
         if n in ("/sula", "sulama kaydet", "sula", "sulama", "suladim"):
             return telegram.gonder(self.token, cid, *self.tarla_menusu("s"))
+        if n in ("/hasat", "hasat kaydet", "hasat"):
+            return telegram.gonder(self.token, cid, *self.tarla_menusu("h"))
         alanlar = [(a["id"], a["ad"]) for a in self.alanlar()]
         g = telegram.gubre_coz(metin, alanlar, gun, TAKMA_AD)
         if g is not None:
@@ -363,7 +432,7 @@ class Bot:
 
         if p[0] == "x":
             return goster("Kapatıldı.")
-        if p[0] in ("g", "s") and len(p) == 1:
+        if p[0] in ("g", "s", "h") and len(p) == 1:
             return goster(*self.tarla_menusu(p[0]))
         a = self.alan(p[1])
         if not a:
@@ -398,6 +467,18 @@ class Bot:
                               self.tarih_menusu(f"g:{a['id']}:{i}:{p[3]}", bugun))
             t = bugun - dt.timedelta(days=int(p[4]))
             return goster(self.gubre_kaydet(a, [(GUBRE_SIRA[i], kg)], t, uid))
+        if p[0] == "h":
+            urun = URUN_ADI.get(a["p"].get("urun"), "")
+            if len(p) == 2:
+                d = [ib(f"{GUN_ADLARI[i]} ({(bugun - dt.timedelta(days=i)).strftime('%d.%m')})", f"h:{a['id']}:{i}") for i in range(4)]
+                return goster(f"🌾 <b>{kacis(a['ad'])}</b>" + (f" · {urun}" if urun else "") + "\nHasat ne zaman bitti? "
+                              "(Daha eski bir tarih için sitedeki Hasat bölümünü kullan.)",
+                              {"inline_keyboard": satirla(d, 2) + [[ib("← Tarlalar", "h"), ib("✖ Kapat", "x")]]})
+            t = bugun - dt.timedelta(days=int(p[2]))
+            self.bekleyen[cid] = ("h", a["id"], t.isoformat())
+            return goster(f"🌾 <b>{kacis(a['ad'])}</b> · {t.strftime('%d.%m.%Y')}\nToplam kaç ton çıktı? Sayıyı yaz (örn. <code>520</code>).\n"
+                          "Kantar yoksa römorkla yazabilirsin: <code>58 römork 9</code> (58 römork, römork başı 9 ton).\n"
+                          "Bilmiyorsan <code>yok</code> yaz.")
         if p[0] == "s":
             if len(p) == 2:
                 return goster(*self.mm_menusu(a))
