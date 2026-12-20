@@ -306,7 +306,7 @@ def main():
     # ---------- 3b. Gübre ----------
     gubre_sonuc = {}
 
-    def gubre_hesapla(a):
+    def gubre_hesapla(a, mesgul=()):
         p = a["p"]
         if p.get("urun") not in URUNLER or not p.get("ekim"):
             return None
@@ -324,7 +324,7 @@ def main():
                 kardes.append(dt_temiz[-1])
         kayit = [r for r in gubreler + tg_gubreler if r.get("alan") == a["id"] and r.get("t") and r.get("urun") and r.get("kg")]
         return gubre.hesapla(a, p, hv, gozlem.get(a["id"], []), bilanco.get(a["id"]), kayit, kardes, a["dekar"], bugun,
-                             simdi.hour if simdi.date() == bugun else None)
+                             simdi.hour if simdi.date() == bugun else None, mesgul)
 
     for a in alanlar:
         a["dekar"] = alan_dekar(a["geom"])
@@ -333,6 +333,19 @@ def main():
         except Exception as e:
             log.exception("Gübre hesabı hatası (%s): %s", a["id"], e)
             gubre_sonuc[a["id"]] = None
+    # Damla tarlalar aynı tankları kullanıyor: önce dönemi en erken kapanan tarla gün seçer, diğeri başka güne kayar
+    damla = [a for a in alanlar if (gubre_sonuc.get(a["id"]) or {}).get("yontem") == "damla"
+             and (gubre_sonuc[a["id"]].get("bu_hafta") or {}).get("karar") == "uygula"]
+    damla.sort(key=lambda a: gubre_sonuc[a["id"]]["bu_hafta"].get("son") or "9999")
+    mesgul = set()
+    for a in damla:
+        try:
+            if mesgul:
+                gubre_sonuc[a["id"]] = gubre_hesapla(a, mesgul)
+            h = gubre_sonuc[a["id"]].get("bu_hafta") or {}
+            mesgul |= {x for x in [h.get("gun")] + [y.get("gun") for y in (h.get("karisim") or {}).get("ayri", [])] if x}
+        except Exception as e:
+            log.exception("Gübre hesabı hatası (%s): %s", a["id"], e)
 
     # ---------- 4. Yorum ve uyarılar ----------
     cikti, tum_uyari = [], []

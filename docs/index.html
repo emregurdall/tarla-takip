@@ -510,7 +510,8 @@ function karisimKutusu(k){
     ${k.bolundu?`<small>${esc(k.bolundu)}</small>`:''}
     ${k.soguk&&k.tanklar?.length?'<small>Su miktarları soğuk su için hesaplandı; soğuk su gübreyi daha az çözer.</small>':''}
     ${(k.ayar?.satirlar||[]).map(x=>`<small>⚙️ ${esc(x)}</small>`).join('')}
-    ${k.ayar?.eksik?.length?`<small>Enjeksiyon süresini ve sulama suyundaki derişimi hesaplayabilmem için "Bilgileri düzenle"de ${esc(k.ayar.eksik.join(' ve '))} gir.</small>`:''}
+    ${k.ortak?`<small>${esc(k.ortak)}</small>`:''}
+    ${k.ayar?.eksik?.length?`<small>Enjeksiyon süresini, sulama suyundaki derişimi ve verilen suyu hesaplayabilmem için "Bilgileri düzenle"de ${esc(k.ayar.eksik.join(' ve '))} gir. Ölçmek için: sektör debisi — o sektör sularken su sayacının 10 dakikada kaç m³ ilerlediğini oku, 6 ile çarp; enjeksiyon debisi — tanka su doldur, seviyeyi işaretle, enjeksiyonu 10 dakika çalıştır, düşen litreyi 6 ile çarp.</small>`:''}
     ${k.kavanoz?`<small>${esc(k.kavanoz)}</small>`:''}
     ${(k.ayri||[]).map(a=>`<span class="gsatir">⚠️ <b>Ayrı sulamada${a.gun?` (${uzun(a.gun)})`:''}:</b> ${a.kalemler.map(kalemMetni).join(', ')}</span><small>${esc(a.neden||'')}</small>`).join('')}
   </div>`;

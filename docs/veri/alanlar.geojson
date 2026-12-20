@@ -102,7 +102,8 @@
     "su_tutma": 200,
     "toprak_not": "Toprak analizi 07.12.2026 (Metalab, 0-30 cm): saturasyon %73,0, killi. Saturasyon kuralı ≈ 237 mm/m veriyor; killi topraklar için FAO-56 üst sınırı olan 200 mm/m kullanıldı.",
     "amac": "dane",
-    "analiz": "T2602667"
+    "analiz": "T2602667",
+    "sektor": 5
    },
    "geometry": {
     "type": "Polygon",
@@ -308,7 +309,8 @@
     "hasat": null,
     "su_tutma": 159,
     "toprak_not": "Toprak analizi 07.12.2026 (Metalab, 0-30 cm): saturasyon %45,5, tınlı. Tarla kapasitesi ≈ %22,8, solma noktası ≈ %11,4 (ağırlık), hacim ağırlığı 1,40 varsayıldı.",
-    "analiz": "T2602668"
+    "analiz": "T2602668",
+    "sektor": 4
    },
    "geometry": {
     "type": "Polygon",

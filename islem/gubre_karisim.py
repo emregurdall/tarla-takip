@@ -203,31 +203,49 @@ def tank_plani(kalemler_kg, soguk, ham=False):
 
 
 def ayarlar(tanklar, alan_da, p):
-    """Enjeksiyon ayarları. Tarlada damla_debi (m³/sa, bir sektörün), sektor (kaç parçada sulanıyor) ve
-    enjektor (L/sa) girildiyse sayısal; değilse genel kural."""
-    debi, sektor, enj = p.get("damla_debi"), p.get("sektor") or 1, p.get("enjektor")
-    eksik = [ad for ad, v in (("sistem debisi", debi), ("gübre enjeksiyon debisi", enj)) if not v]
+    """Enjeksiyon ayarları. sektor (kaç parçada sulanıyor) girildiyse her sektöre düşen çözelti litresi;
+    damla_debi (m³/sa, bir sektörün) ve enjektor (L/sa) da girildiyse süre, derişim ve verilen su."""
+    debi, sektor, enj = p.get("damla_debi"), p.get("sektor"), p.get("enjektor")
     satirlar = []
-    if eksik:
-        satirlar.append("Her tankın çözeltisi sektörlere eşit bölünür; her sektörde önce 15–20 dk yalnız su, sonra tank(lar), "
-                        "en son 20–30 dk temiz su. Enjeksiyon debisi (L/sa) = sektöre düşen çözelti (L) ÷ enjeksiyon süresi (sa).")
+    if len(tanklar) > 1:
+        satirlar.append("Bugünkü tanklardaki gübreler birbiriyle karışabildiği için tankları aynı anda çekebilirsin; "
+                        "sulama kısalır. (MAP ile çinko hiçbir zaman aynı güne konmaz.)")
+    if sektor:
+        for t in tanklar:
+            cozelti = t["su_l"] * t["dolum"]
+            pay = cozelti / sektor
+            satirlar.append(f"Tank {t['no']}: {_bin(cozelti)} L çözelti {sektor} sektöre eşit bölünür; her sektörde tank seviyesi "
+                            f"≈{_bin(round(pay))} L düşünce o sektörü bitir, sıradakine geç.")
+    else:
+        satirlar.append("Her tankın çözeltisi sektörlere eşit bölünür.")
+    satirlar.append("Her sektörde önce 15–20 dk yalnız su, sonra gübre, en son 20–30 dk temiz su (borular yıkansın).")
+    eksik = [ad for ad, v in (("sektör debisi", debi), ("enjeksiyon debisi", enj)) if not v]
+    if eksik or not sektor:
         return {"satirlar": satirlar, "eksik": eksik}
     sektor_da = alan_da / sektor
-    toplam_dk = 0
+    sureler = []
     for t in tanklar:
-        cozelti = t["su_l"] * t["dolum"]  # litre (gübrenin hacmi ihmal)
-        pay = cozelti / sektor
+        pay = t["su_l"] * t["dolum"] / sektor
         dk = pay / enj * 60
-        toplam_dk += dk
+        sureler.append(dk)
         hat = enj * t["derisim"] / (debi * 1000)  # sulama suyunda g/L
-        satirlar.append(f"Tank {t['no']}: her sektöre {round(pay):,} L çözelti; enjektör {sayi_(enj)} L/sa ile ≈{round(dk)} dk. "
-                        f"Sulama suyunda ≈{hat:.1f} g/L gübre".replace(",", ".")
-                        + (" — yüksek: enjeksiyonu yavaşlatıp süreyi uzatmak daha güvenli." if hat > 2 else "."))
-    sure = 20 + toplam_dk + 25
+        satirlar.append(f"Tank {t['no']}: enjektör {sayi_(enj)} L/sa ile her sektörde ≈{round(dk)} dk; sulama suyunda ≈{hat:.1f} g/L gübre"
+                        .replace(".", ",", 1) + (" — yüksek: enjeksiyonu yavaşlatıp süreyi uzatmak daha güvenli." if hat > 2 else "."))
+    gubre_dk = max(sureler) if len(tanklar) > 1 else sum(sureler)  # aynı anda çekilirse en uzunu
+    sure = 20 + gubre_dk + 25
     mm = debi * sure / 60 / sektor_da  # 1 m³/da = 1 mm
-    satirlar.append(f"Her sektör: 20 dk su + {round(toplam_dk)} dk gübre + 25 dk temiz su ≈ {round(sure)} dk; "
+    satirlar.append(f"Her sektör ≈{round(sure)} dk (20 dk su + {round(gubre_dk)} dk gübre + 25 dk temiz su); "
                     f"toprağa ≈{mm:.0f} mm su gider.")
     return {"satirlar": satirlar, "eksik": []}
+
+
+OLCUM = ("Sektör debisi: o sektör sularken su sayacının 10 dakikada kaç m³ ilerlediğini oku, 6 ile çarp (m³/saat). "
+         "Enjeksiyon debisi: tanka su doldur, seviyeyi işaretle, enjeksiyonu 10 dakika çalıştır, kaç litre düştüğünü "
+         "ölç, 6 ile çarp (litre/saat).")
+
+
+def _bin(x):
+    return f"{int(x):,}".replace(",", ".")
 
 
 def sayi_(x):
