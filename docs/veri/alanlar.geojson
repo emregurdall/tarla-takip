@@ -10,7 +10,8 @@
     "ekim": "2026-11-21",
     "sulama": "salma",
     "toprak": "tinli",
-    "hasat": null
+    "hasat": null,
+    "amac": "silaj"
    },
    "geometry": {
     "type": "Polygon",
@@ -99,7 +100,9 @@
     "toprak": "killi",
     "hasat": null,
     "su_tutma": 200,
-    "toprak_not": "Toprak analizi 07.12.2026 (Metalab, 0-30 cm): saturasyon %73,0, killi. Saturasyon kuralı ≈ 237 mm/m veriyor; killi topraklar için FAO-56 üst sınırı olan 200 mm/m kullanıldı."
+    "toprak_not": "Toprak analizi 07.12.2026 (Metalab, 0-30 cm): saturasyon %73,0, killi. Saturasyon kuralı ≈ 237 mm/m veriyor; killi topraklar için FAO-56 üst sınırı olan 200 mm/m kullanıldı.",
+    "amac": "dane",
+    "analiz": "T2602667"
    },
    "geometry": {
     "type": "Polygon",
@@ -138,7 +141,8 @@
     "ekim": "2026-11-17",
     "sulama": "salma",
     "toprak": "tinli",
-    "hasat": null
+    "hasat": null,
+    "amac": "silaj"
    },
    "geometry": {
     "type": "Polygon",
@@ -201,7 +205,8 @@
     "ekim": "2026-11-19",
     "sulama": "salma",
     "toprak": "tinli",
-    "hasat": null
+    "hasat": null,
+    "amac": "silaj"
    },
    "geometry": {
     "type": "Polygon",
@@ -248,7 +253,8 @@
     "ekim": "2026-11-22",
     "sulama": "salma",
     "toprak": "tinli",
-    "hasat": null
+    "hasat": null,
+    "amac": "silaj"
    },
    "geometry": {
     "type": "Polygon",
@@ -301,7 +307,8 @@
     "toprak": "tinli",
     "hasat": null,
     "su_tutma": 159,
-    "toprak_not": "Toprak analizi 07.12.2026 (Metalab, 0-30 cm): saturasyon %45,5, tınlı. Tarla kapasitesi ≈ %22,8, solma noktası ≈ %11,4 (ağırlık), hacim ağırlığı 1,40 varsayıldı."
+    "toprak_not": "Toprak analizi 07.12.2026 (Metalab, 0-30 cm): saturasyon %45,5, tınlı. Tarla kapasitesi ≈ %22,8, solma noktası ≈ %11,4 (ağırlık), hacim ağırlığı 1,40 varsayıldı.",
+    "analiz": "T2602668"
    },
    "geometry": {
     "type": "Polygon",
@@ -415,7 +422,8 @@
     "ekim": "2026-11-20",
     "sulama": "salma",
     "toprak": "tinli",
-    "hasat": null
+    "hasat": null,
+    "amac": "silaj"
    },
    "geometry": {
     "type": "Polygon",

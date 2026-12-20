@@ -49,6 +49,18 @@ Sentinel-2 uydu görüntüleriyle tarlaların NDVI (yeşillik), NDRE (klorofil) 
 - **Depo herkese açık:** GitHub'ın ücretsiz sayfa hizmeti için depo "public" olmalı. Yani tarla sınırların ve sonuçlar bağlantıyı bilen herkes tarafından görülebilir. Tarla adlarına kişisel bilgi yazma.
 - **Open-Meteo** ücretsiz sürümü ticari olmayan kullanım içindir ve günlük 10.000 istek sınırı vardır. Bu program günde birkaç düzine istek yapar.
 
+## Gübre önerisi
+
+Her saat, ekili her buğday, arpa ve mısır tarlası için bu haftanın gübresini hesaplar.
+
+- **Plan:** Toprak analizi olan tarlalarda (70lik: T2602667, 55lik: T2602668) 7 Aralık 2026 raporundaki damladan gübreleme programı kullanılır. 70lik bu sezon danelik arpa olduğu için rapordaki buğday programı arpaya uyarlandı (toplam ~9,4 kg/da saf azot, fosfor ve potasyum yok). Analizi olmayan tarlalarda yalnızca azot önerilir: silajlık buğday ~13 kg/da, silajlık mısır ~20 kg/da saf azot.
+- **Bitki dönemi:** Ekimden beri günlük sıcaklık toplamı (buğday/arpa taban 0 °C, mısır taban 10 °C, üst 30 °C). Uyduda çıkış görüldüyse takvim ona göre kaydırılır. Sapa kalkma, sıcaklık toplamı erken dolsa da Şubat ortasından önce sayılmaz.
+- **Gün seçimi:** Serpmede üre, 6–10 mm'lik tek bir yağıştan 1–2 gün önce atılır (soğukta 6 mm yeter). Rüzgar 25 km/sa üstü, sağanak (≥35 mm), son 3 günde 40 mm üstü yağış olan günler elenir. Salma sulama yakınsa gübre sulamadan hemen önce. Yağış yoksa ve dönem kapanmıyorsa "bekle" der, istersen yağış istemeyen amonyum nitrat seçeneğini verir. Damlada gübre kısa bir sulamayla verilir; her dönemin gübresi iki sulamaya bölünür (arada en az 7 gün).
+- **Uydu ayarı:** Klorofil (NDRE) aynı dönemdeki komşu tarlalardan belirgin düşükse azot %15 artar; danelik arpa sapa kalkmada çok sıksa (NDVI ≥ 0,80) %20 azalır.
+- **Kayıt:** Sitede "Önerilen gübreyi verdim" ya da "+ Gübre kaydet", Telegram'da `gübre 70lik tamam` ya da `gübre Evin Önü üre 13 dün` (kg/dekar). Fazla verilen azot bir sonraki döneme sayılır; penceresi kaçan dönemin azotunun bir kısmı sonrakine eklenir.
+- **Bildirim:** Pazartesi (ve ilk çalışmada) haftalık liste; hava tahmini değişip öneri değişirse günde en fazla bir güncelleme; uygulama günü sabahı hatırlatma. Telegram'da `/gubre` ile istediğin an.
+- **Fosfor (MAP):** Sulama suyu analizi gelene kadar damladan verilmez (`islem/gubre_ayar.py` içinde `SU_ANALIZI_VAR`).
+
 ## Kurulum (bir kez)
 
 ### 1. GitHub hesabı ve depo

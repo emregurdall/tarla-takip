@@ -8,7 +8,7 @@ log = logging.getLogger("hava")
 
 TAHMIN = "https://api.open-meteo.com/v1/forecast"
 ARSIV = "https://archive-api.open-meteo.com/v1/archive"
-ALANLAR = "et0_fao_evapotranspiration,precipitation_sum,temperature_2m_min,temperature_2m_max"
+ALANLAR = "et0_fao_evapotranspiration,precipitation_sum,temperature_2m_min,temperature_2m_max,wind_speed_10m_max"
 
 
 def _cek(url, params):
@@ -18,7 +18,8 @@ def _cek(url, params):
     out = {}
     tmin = d.get("temperature_2m_min") or [None] * len(d["time"])
     tmax = d.get("temperature_2m_max") or [None] * len(d["time"])
-    for t, e, p, n, x in zip(d["time"], d["et0_fao_evapotranspiration"], d["precipitation_sum"], tmin, tmax):
+    ruz = d.get("wind_speed_10m_max") or [None] * len(d["time"])
+    for t, e, p, n, x, r in zip(d["time"], d["et0_fao_evapotranspiration"], d["precipitation_sum"], tmin, tmax, ruz):
         if e is None:
             continue
         out[t] = {"et0": round(float(e), 2), "p": round(float(p or 0), 1)}
@@ -26,6 +27,8 @@ def _cek(url, params):
             out[t]["tmin"] = round(float(n), 1)
         if x is not None:
             out[t]["tmax"] = round(float(x), 1)
+        if r is not None:
+            out[t]["ruzgar"] = round(float(r))
     return out
 
 
@@ -82,7 +85,8 @@ def gunluk(lat, lon, baslangic, bugun, onbellek):
     sonuc = {}
     son_arsiv_gunu = bugun - dt.timedelta(days=88)
     eksik = [baslangic + dt.timedelta(days=i) for i in range((son_arsiv_gunu - baslangic).days + 1)]
-    eksik = [g for g in eksik if g.isoformat() not in arsiv]
+    # sıcaklığı olmayan eski önbellek günleri de yeniden alınır (sıcaklık toplamı için gerekli)
+    eksik = [g for g in eksik if g.isoformat() not in arsiv or "tmin" not in arsiv[g.isoformat()]]
     if eksik:
         try:
             yeni = _cek(ARSIV, {"latitude": lat, "longitude": lon, "daily": ALANLAR,

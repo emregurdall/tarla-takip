@@ -55,6 +55,17 @@ def _tarih_coz(tok, bugun):
     return None
 
 
+def _tarla_bul(kalan, alanlar):
+    adaylar = sorted(((i, norm(a)) for i, a in alanlar), key=lambda x: -len(x[1]))
+    for i, a in adaylar:
+        if a and (kalan == a or kalan.startswith(a + " ")):
+            return i, kalan[len(a):].strip()
+    bulunan = [i for i, a in adaylar if a and a in kalan]
+    if len(bulunan) == 1:
+        return bulunan[0], kalan.replace(dict(adaylar)[bulunan[0]], " ").strip()
+    return None, kalan
+
+
 def sula_coz(metin, alanlar, bugun):
     """'sula tarla 3 60 dün' → (alan_id, mm, tarih) ya da hata metni.
 
@@ -64,18 +75,7 @@ def sula_coz(metin, alanlar, bugun):
     m = re.match(r"^/?(sula|suladim|sulandi|sulama)\b\s*(.*)$", s)
     if not m:
         return None
-    kalan = m[2]
-    adaylar = sorted(((i, norm(a)) for i, a in alanlar), key=lambda x: -len(x[1]))
-    secilen = None
-    for i, a in adaylar:
-        if a and (kalan == a or kalan.startswith(a + " ")):
-            secilen, kalan = i, kalan[len(a):].strip()
-            break
-    if not secilen:
-        bulunan = [i for i, a in adaylar if a and a in kalan]
-        if len(bulunan) == 1:
-            secilen = bulunan[0]
-            kalan = kalan.replace(dict(adaylar)[secilen], " ").strip()
+    secilen, kalan = _tarla_bul(m[2], alanlar)
     if not secilen:
         return "Hangi tarla? Tarla adını yaz. Örnek: sula " + (alanlar[0][1] if alanlar else "Tarla 1") + " 60 dün"
     mm, tarih = None, bugun
@@ -86,3 +86,40 @@ def sula_coz(metin, alanlar, bugun):
         elif re.fullmatch(r"\d+([.,]\d+)?", tok):
             mm = float(tok.replace(",", "."))
     return secilen, mm, tarih
+
+
+def gubre_coz(metin, alanlar, bugun, takma_ad):
+    """'gübre 70lik üre 8 dün' ya da 'gübre 70lik tamam' →
+    {'alan', 't', 'tamam': bool, 'urun', 'kg'} ya da hata metni; gübre mesajı değilse None.
+    """
+    s = norm(metin)
+    m = re.match(r"^/?(gubre|gubreledim|gubrele|gubreleme)\b\s*(.*)$", s)
+    if not m:
+        return None
+    secilen, kalan = _tarla_bul(m[2], alanlar)
+    ornek = alanlar[0][1] if alanlar else "Tarla 1"
+    if not secilen:
+        if not m[2]:
+            return "liste"
+        return f"Hangi tarla? Örnek: <code>gübre {ornek} tamam</code> ya da <code>gübre {ornek} üre 10</code>"
+    tarih, urun, kg = bugun, None, None
+    for ad in sorted(takma_ad, key=len, reverse=True):
+        if re.search(r"(^|\s)" + re.escape(ad) + r"(\s|$)", kalan):
+            urun = takma_ad[ad]
+            kalan = re.sub(r"(^|\s)" + re.escape(ad) + r"(\s|$)", " ", kalan, count=1)
+            break
+    tamam = False
+    for tok in kalan.replace("kg", " ").replace("/da", " ").split():
+        t = _tarih_coz(tok, bugun)
+        if t:
+            tarih = t
+        elif re.fullmatch(r"\d+([.,]\d+)?", tok):
+            kg = float(tok.replace(",", "."))
+        elif tok in ("tamam", "verdim", "attim", "atildi", "verildi", "yapildi", "ok"):
+            tamam = True
+    if urun is None and not tamam:
+        return (f"Gübreyi anlayamadım. Önerilen gübreyi verdiysen: <code>gübre {ornek} tamam</code>\n"
+                f"Başka bir şey verdiysen: <code>gübre {ornek} üre 10</code> (kg/dekar; tarih isteğe bağlı: dün, 12.01)")
+    if urun is not None and not kg:
+        return "Kaç kg/dekar? Örnek: <code>gübre " + ornek + " üre 10</code>"
+    return {"alan": secilen, "t": tarih, "tamam": urun is None, "urun": urun, "kg": kg}

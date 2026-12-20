@@ -114,6 +114,14 @@ svg text{fill:var(--soluk);font:12px Barlow,sans-serif}
 .islemler{display:flex;gap:8px;flex-wrap:wrap;margin-top:26px}
 .tehlike{color:var(--acil)}
 .geri{margin-bottom:12px}
+.gubre-kutu{--d:#1f6fb2}.gubre-kutu .gsatir,.kutu .gsatir{display:block;margin:4px 0}.kutu small{display:block;color:var(--soluk);margin-top:4px}
+.cip.gubre-cip{--d:#1f6fb2;margin-top:4px}
+.gliste{margin:6px 0 0;padding-left:18px}.gliste li{margin:5px 0}.gliste small{color:var(--soluk)}
+.baglanti{border:0;background:none;padding:0;min-height:0;color:inherit;font:inherit;font-weight:600;text-decoration:underline;cursor:pointer}
+.evreler{display:flex;flex-wrap:wrap;gap:6px;margin:4px 0 10px}
+.evre{border:1px solid var(--cizgi);border-radius:99px;padding:2px 10px;font-size:13px}.evre small{color:var(--soluk)}
+.evre.gecti{background:var(--koyu);color:#fff;border-color:var(--koyu)}.evre.gecti small{color:#dfe7e1}
+.gplan td:nth-child(2){white-space:normal}.gplan td:last-child{text-align:left;white-space:nowrap}
 </style>
   <section id="panel" aria-live="polite"><p>Yükleniyor…</p></section>
 </main>
@@ -143,6 +151,13 @@ const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt
 const URUN = {misir:'Mısır', bugday:'Buğday', arpa:'Arpa'};
 const SULAMA = {salma:'Salma', damla:'Yeraltı damla'};
 const TOPRAK = {kumlu:'Kumlu', tinli:'Tınlı', killi_tinli:'Killi-tınlı', killi:'Killi'};
+const AMAC = {silaj:'Silaj', dane:'Dane'};
+const GUBRE = {ure:['Üre',46], amonyum_sulfat:['Amonyum sülfat',21], amonyum_nitrat:['Amonyum nitrat',33], can:['CAN (kalsiyum amonyum nitrat)',26],
+  map:['MAP (suda çözünür)',12], dap:['DAP',18], g202000:['20.20.0',20], g151515:['15.15.15',15], potasyum_sulfat:['Potasyum sülfat',0],
+  potasyum_nitrat:['Potasyum nitrat',13], cinko_sulfat:['Çinko sülfat',0], borik_asit:['Borik asit',0]};
+const GUN_AD = ['Pazar','Pazartesi','Salı','Çarşamba','Perşembe','Cuma','Cumartesi'];
+const gunAdi = t => GUN_AD[new Date(t+'T12:00').getDay()];
+const sayi = x => String(x).replace('.', ',');
 const VARS_MM = {salma:70, damla:30};
 const DURUM = {acil:['Sulama zamanı','acil'], yakin:['Sulama yaklaşıyor','yakin'], izle:['Bu hafta sulama','izle'], iyi:['Su yeterli','iyi'],
   sezon_disi:['Sezon dışı','pasif'], eksik:['Bilgi eksik','pasif'], yeni:['Hesaplanıyor','pasif']};
@@ -167,7 +182,7 @@ const gunFark = (a,b) => Math.round((Date.parse(b)-Date.parse(a))/864e5);
 const b64yap = s => {const b=new TextEncoder().encode(s); let t=''; for(let i=0;i<b.length;i+=0x8000) t+=String.fromCharCode(...b.subarray(i,i+0x8000)); return btoa(t)};
 const b64coz = s => new TextDecoder().decode(Uint8Array.from(atob(s.replace(/\s/g,'')), c=>c.charCodeAt(0)));
 
-const S = {veri:null, fc:{type:'FeatureCollection',features:[]}, sulamalar:[], tg:[], sezonDuz:{}, secili:null, katman: ls.get('katman')||'ndvi', tarih:null, katmanlar:{}, cizim:null, yuklendi:0};
+const S = {veri:null, fc:{type:'FeatureCollection',features:[]}, sulamalar:[], tg:[], gubreler:[], tgGubre:[], sezonDuz:{}, secili:null, katman: ls.get('katman')||'ndvi', tarih:null, katmanlar:{}, cizim:null, yuklendi:0};
 
 function bildir(m, sure=4500){const b=$('#bildirim'); b.textContent=m; b.style.display='block'; clearTimeout(bildir.t); bildir.t=setTimeout(()=>b.style.display='none', sure)}
 
@@ -266,18 +281,22 @@ function izle(){
 async function getir(yol){const r=await fetch(yol+'?t='+Date.now(), {cache:'no-store'}); if(!r.ok) throw new Error(r.status); return r.json()}
 async function yukle(){
   const tk = !!GH.token;
-  const [v, fc, sul, tg, sz] = await Promise.allSettled([
+  const [v, fc, sul, tg, sz, gb, tgb] = await Promise.allSettled([
     tk ? GH.ham('docs/sonuc/veri.json').catch(()=>getir('sonuc/veri.json')) : getir('sonuc/veri.json'),
     tk ? GH.oku('docs/veri/alanlar.geojson').then(x=>x.veri) : getir('veri/alanlar.geojson'),
     tk ? GH.oku('docs/veri/sulamalar.json').then(x=>x.veri) : getir('veri/sulamalar.json'),
     tk ? GH.ham('docs/sonuc/tg_sulamalar.json').catch(()=>getir('sonuc/tg_sulamalar.json')) : getir('sonuc/tg_sulamalar.json'),
-    tk ? GH.oku('docs/veri/sezonlar.json').then(x=>x.veri).catch(()=>({})) : getir('veri/sezonlar.json').catch(()=>({}))]);
+    tk ? GH.oku('docs/veri/sezonlar.json').then(x=>x.veri).catch(()=>({})) : getir('veri/sezonlar.json').catch(()=>({})),
+    tk ? GH.oku('docs/veri/gubreler.json').then(x=>x.veri||[]).catch(()=>[]) : getir('veri/gubreler.json').catch(()=>[]),
+    tk ? GH.ham('docs/sonuc/tg_gubreler.json').catch(()=>getir('sonuc/tg_gubreler.json')).catch(()=>[]) : getir('sonuc/tg_gubreler.json').catch(()=>[])]);
   S.veri = v.status==='fulfilled' ? v.value : null;
   if(fc.status==='fulfilled' && fc.value) S.fc = fc.value;
   else if(tk){ try{S.fc=await getir('veri/alanlar.geojson')}catch{} if(fc.reason?.status===401) bildir(hataMetni(fc.reason), 8000) }
   if(sul.status==='fulfilled' && Array.isArray(sul.value)) S.sulamalar = sul.value;
   if(tg.status==='fulfilled' && Array.isArray(tg.value)) S.tg = tg.value;
   if(sz.status==='fulfilled' && sz.value && typeof sz.value==='object'){ S.sezonDuz = sz.value; S.sezonDuzVar = true }
+  if(gb.status==='fulfilled' && Array.isArray(gb.value)) S.gubreler = gb.value;
+  if(tgb.status==='fulfilled' && Array.isArray(tgb.value)) S.tgGubre = tgb.value;
   S.yuklendi = Date.now();
   const v2=S.veri;
   $('#meta').textContent = v2 ? `Güncelleme ${uzun(v2.guncelleme.slice(0,10))} ${v2.guncelleme.slice(11,16)}` + (v2.son_goruntu?` · son uydu geçişi ${kisa(v2.son_goruntu)}`:'') + (v2.telegram?' · Telegram bağlı':'') : 'Henüz hesaplama yapılmadı';
@@ -354,9 +373,10 @@ function liste(){
     <p class="alt" style="margin-bottom:6px">Uydu katmanı</p>${katmanSecici()}
     ${katmanLejant()}
     <div class="ozet">${Object.keys(DURUM).filter(d=>say[d]).map(d=>`<span class="cip durum-${DURUM[d][1]}">${say[d]} ${DURUM[d][0].toLowerCase()}</span>`).join('')}${ts.filter(t=>t.s?.saglik?.length).length?`<span class="cip saglik-cip">${ts.filter(t=>t.s?.saglik?.length).length} sağlık uyarısı</span>`:''}</div>
+    ${haftaGubre(ts)}
     <ul class="liste">${ts.map(t=>`<li><button class="satir durum-${DURUM[t.durum][1]}" data-sec="${esc(t.id)}">
       <span class="serit"></span><span><b>${esc(t.ad)}</b><small>${esc(altBilgi(t))}</small></span>
-      <span class="sag"><span class="cip durum-${DURUM[t.durum][1]}">${DURUM[t.durum][0]}</span>${t.s?.saglik?.length?'<br><span class="cip saglik-cip">Sağlık uyarısı</span>':''}<small>${esc(sagBilgi(t))}</small></span></button></li>`).join('')}</ul>`;
+      <span class="sag"><span class="cip durum-${DURUM[t.durum][1]}">${DURUM[t.durum][0]}</span>${t.s?.saglik?.length?'<br><span class="cip saglik-cip">Sağlık uyarısı</span>':''}${t.s?.gubre?.bu_hafta?.karar==='uygula'?`<br><span class="cip gubre-cip">Gübre ${kisa(t.s.gubre.bu_hafta.gun)}</span>`:''}<small>${esc(sagBilgi(t))}</small></span></button></li>`).join('')}</ul>`;
 }
 function katmanSecici(){
   return `<span class="seg" role="group" aria-label="Uydu katmanı">${[['ndvi','NDVI'],['ndre','Klorofil'],['ndmi','Nem'],['isil','Isıl'],['fark','Değişim'],['yok','Kapalı']].map(([k,a])=>`<button type="button" data-katman="${k}" aria-pressed="${S.katman===k}">${a}</button>`).join('')}</span>`;
@@ -394,6 +414,9 @@ function detay(){
     ${s?.saglik?.length?`<div class="kutu saglik"><b>Bitki sağlığı: ${s.saglik.length} uyarı</b><ul>${s.saglik.map(y=>`<li>${esc(y)}</li>`).join('')}</ul></div>`:''}
     <ul class="yorum">${(s?.yorum||[]).map(y=>`<li>${esc(y)}</li>`).join('')}</ul>
 
+    <h3>Gübre</h3>
+    ${gubreBolumu(t)}
+
     <h3>Uydu görüntüsü</h3>
     ${katmanSecici()}
     <div class="tarihler" role="group" aria-label="Görüntü tarihi">${resimli.length?resimli.map(o=>o.sinir
@@ -424,6 +447,76 @@ function detay(){
 
     <div class="islemler"><button data-bilgi>Bilgileri düzenle</button><button data-sinir>Sınırı düzenle</button><button class="tehlike" data-sil>Tarlayı sil</button></div>`;
   grafikIndeks(t); grafikIsil(t); grafikGecmis(t); if(su.gunler) grafikSu(su);
+}
+
+// ---------- gübre ----------
+function kalemMetni(k){ return `${esc(k.ad)} <b>${sayi(k.kg_da)} kg/da</b>` + (k.toplam?` <small>(tarlaya ≈${sayi(k.toplam)} kg · ${sayi(k.torba)} torba)</small>`:'') }
+function haftaGubre(ts){
+  const u=ts.filter(t=>t.s?.gubre?.bu_hafta?.karar==='uygula').sort((a,b)=>a.s.gubre.bu_hafta.gun.localeCompare(b.s.gubre.bu_hafta.gun));
+  const b=ts.filter(t=>t.s?.gubre?.bu_hafta?.karar==='bekle');
+  if(!u.length && !b.length) return '';
+  return `<div class="kutu gubre-kutu" style="margin-bottom:14px"><b>Bu hafta gübre</b><ul class="gliste">${u.map(t=>{const h=t.s.gubre.bu_hafta;
+    return `<li><button type="button" class="baglanti" data-sec="${esc(t.id)}">${esc(t.ad)}</button> · <b>${gunAdi(h.gun)} ${kisa(h.gun)}</b>: ${h.kalemler.map(kalemMetni).join(', ')}</li>`}).join('')}
+    ${b.map(t=>`<li><button type="button" class="baglanti" data-sec="${esc(t.id)}">${esc(t.ad)}</button> · bekle: ${esc(t.s.gubre.bu_hafta.neden)}</li>`).join('')}</ul></div>`;
+}
+const ADIM_DURUM = {yapildi:['#2f9e57','Verildi'], kismen:['#ee7d1a','Kısmen verildi'], simdi:['#1f6fb2','Şimdi'], sonra:['#8a948e','Sırada'], kacti:['#d7301f','Kaçırıldı'], beklemede:['#8a948e','Su analizi bekliyor']};
+function gubreKayitlari(t){
+  return [...S.gubreler.map((x,i)=>({...x, i})), ...S.tgGubre.map(x=>({...x, tg:true}))].filter(x=>x.alan===t.id).sort((a,b)=>b.t.localeCompare(a.t));
+}
+function gubreBolumu(t){
+  const g=t.s?.gubre;
+  const kay=gubreKayitlari(t);
+  const kayHtml = `<ul class="sulist">${kay.length?kay.slice(0,20).map(x=>`<li><span>${uzun(x.t)} · ${esc(GUBRE[x.urun]?.[0]||x.urun)} <b>${sayi(x.kg)} kg/da</b> <small>${x.tg?'Telegram':''}</small></span>${x.tg?'':`<button type="button" data-gubresil="${x.i}" aria-label="Kaydı sil">Sil</button>`}</li>`).join(''):'<li><small>Bu sezon gübre kaydı yok.</small></li>'}</ul>`;
+  const btn = `<div class="islemler" style="margin-top:8px">${g?.bu_hafta?.kalemler?.length?'<button class="ana-btn" data-gubretamam>Önerilen gübreyi verdim</button>':''}<button data-gubrekle>+ Gübre kaydet</button></div>`;
+  if(!g){
+    const neden = !t.p.urun ? 'Ürün ve ekim tarihi girilince gübre planı çıkar.' : t.p.hasat ? 'Hasat edildi.' : 'Bu ürün için gübre planı yok.';
+    return `<p class="alt">${neden}</p>${kay.length?kayHtml:''}`;
+  }
+  const h=g.bu_hafta||{};
+  let kutu;
+  if(h.karar==='uygula') kutu=`<div class="kutu gubre-kutu"><b>${gunAdi(h.gun)} ${uzun(h.gun)}</b><span class="gsatir">${esc(h.adim)}: ${h.kalemler.map(kalemMetni).join(', ')}</span>
+      <span class="gsatir">${esc(h.neden)}</span>${h.uygulama?`<small>${esc(h.uygulama)}</small>`:''}${h.not?`<small>${esc(h.not)}</small>`:''}${h.engel?`<small>${esc(h.engel)}</small>`:''}</div>`;
+  else if(h.karar==='bekle') kutu=`<div class="kutu durum-izle"><b>Bu hafta: bekle</b><span class="gsatir">${esc(h.adim)}: ${h.kalemler.map(kalemMetni).join(', ')}</span>
+      <span class="gsatir">${esc(h.neden)}</span>${h.alternatif?`<span class="gsatir">${esc(h.alternatif.metin)}</span>`:''}${h.engel?`<small>${esc(h.engel)}</small>`:''}</div>`;
+  else kutu=`<div class="kutu durum-iyi"><b>${h.karar==='tamam'?'Plan tamamlandı':'Bu hafta gübre yok'}</b><span class="gsatir">${esc(h.metin||'')}</span></div>`;
+  const ev = g.evreler.filter(e=>e.k!=='ekim').map(e=>`<span class="evre ${e.gecti?'gecti':''}">${esc(e.ad)} <small>${e.t?(e.gecti?'':'≈')+kisa(e.t):'—'}</small></span>`).join('');
+  const tablo = `<div class="scroll"><table class="sezon gplan"><thead><tr><th>Dönem</th><th>Gübre (kg/da)</th><th>Durum</th></tr></thead><tbody>${g.adimlar.map(a=>`<tr>
+    <td><b>${esc(a.ad)}</b><small>${a.bas?kisa(a.bas):'?'} – ${a.son?kisa(a.son):'?'}</small></td>
+    <td>${a.kalemler.map(k=>`${esc(k.ad)} ${sayi(k.plan)}${k.verilen>0.05?` <small>verilen ${sayi(Math.round(k.verilen*10)/10)}${k.kalan>0.25?`, kalan ${sayi(k.kalan)}`:''}</small>`:''}${k.engel?' <small>(su analizi bekleniyor)</small>':''}`).join('<br>')}
+      ${a.ayar?`<small>${esc(a.ayar)}</small>`:''}${a.tasindi?`<small>${sayi(a.tasindi)} kg azot sonraki döneme aktarıldı</small>`:''}</td>
+    <td><span class="nokta" style="--n:${ADIM_DURUM[a.durum][0]}"></span>${ADIM_DURUM[a.durum][1]}</td></tr>`).join('')}</tbody></table></div>`;
+  const z=g.sezon, besin=(b,ad)=>z[b].plan>0?`${ad} ${sayi(z[b].verilen)} / ${sayi(z[b].plan)}`:'';
+  return `${kutu}
+    <p class="alt" style="margin-top:12px">Şu anki dönem: <b>${esc(g.donem_adi)}</b> · ekimden beri sıcaklık toplamı ${g.gdd} °C·gün (taban ${g.gdd_taban} °C)${g.uydu_cikis?` · uyduda çıkış ${kisa(g.uydu_cikis)}`:''}</p>
+    <div class="evreler">${ev}</div>
+    <p class="alt">${esc(g.plan_turu==='analiz'?`Plan: toprak analizi ${g.analiz} raporundaki program`:'Plan: yalnızca azot (toprak analizi yok)')} · ${esc(AMAC[g.amac]||'')} · ${g.yontem==='damla'?'damladan':'serpme'}.
+      Sezon (saf kg/da, verilen / plan): ${[besin('N','Azot'),besin('P','Fosfor (P₂O₅)'),besin('K','Potasyum (K₂O)')].filter(Boolean).join(' · ')}</p>
+    ${tablo}
+    ${g.notlar?.length?`<ul class="yorum">${g.notlar.map(n=>`<li>${esc(n)}</li>`).join('')}</ul>`:''}
+    <h3 style="font-size:18px">Gübre kayıtları</h3>
+    ${kayHtml}${btn}`;
+}
+function gubreFormu(t, tamam){
+  const h=t.s?.gubre?.bu_hafta||{};
+  const ilk = h.kalemler?.[0]?.urun || 'ure';
+  pencere(tamam ? `<h2>Önerilen gübreyi verdim</h2><p>${esc(t.ad)}: ${h.kalemler.map(k=>`${esc(k.ad)} ${sayi(k.kg_da)} kg/da`).join(', ')}</p>
+      <label>Tarih<input type="date" name="t" required value="${bugun()}" max="${bugun()}"></label>
+      <p class="alt">Farklı miktar verdiysen "+ Gübre kaydet" ile tek tek gir.</p>
+      <div class="btns"><button value="iptal" formnovalidate>Vazgeç</button><button class="ana-btn" value="tamam">Kaydet</button></div>`
+    : `<h2>Gübre kaydet</h2><p>${esc(t.ad)}</p>
+      <label>Tarih<input type="date" name="t" required value="${bugun()}" max="${bugun()}"></label>
+      <label>Gübre${secim('urun', Object.fromEntries(Object.entries(GUBRE).map(([k,v])=>[k,v[0]])), ilk)}</label>
+      <label>Miktar, kg/dekar<input type="number" name="kg" required min="0.1" max="200" step="0.1" inputmode="decimal"></label>
+      <p class="alt">Dekara verilen ürün miktarı (saf azot değil). Damlada birkaç sulamaya böldüysen her birini ayrı kaydet.</p>
+      <div class="btns"><button value="iptal" formnovalidate>Vazgeç</button><button class="ana-btn" value="tamam">Kaydet</button></div>`,
+  async fd=>{
+    const tarih=fd.get('t');
+    const yeni = tamam ? h.kalemler.map(k=>({alan:t.id, t:tarih, urun:k.urun, kg:k.kg_da}))
+      : [{alan:t.id, t:tarih, urun:fd.get('urun'), kg:Number(String(fd.get('kg')).replace(',','.'))}];
+    if(yeni.some(x=>!(x.kg>0))){ bildir('Miktarı gir.'); return false }
+    S.gubreler = await GH.degistir('docs/veri/gubreler.json', a=>[...(Array.isArray(a)?a:[]), ...yeni], `${t.ad}: gübre ${tarih}`);
+    ciz(); bildir('Gübre kaydedildi. Öneri birkaç dakika içinde yenilenir.');
+  });
 }
 
 const KARAR = {basladi:['acil','Susuzluk başladı'], olasi:['yakin','Susuzluk belirtisi var'], yaklasiyor:['izle','Susuzluk yaklaşıyor'], yok:['iyi','Susuzluk belirtisi yok']};
@@ -601,6 +694,7 @@ function bilgiFormu(t, geom){
     <label>Tarla adı<input name="ad" required maxlength="40" value="${esc(p.ad||'')}" placeholder="Örn. Kuyu yanı"></label>
     <label>Şu anki ürün${secim('urun', URUN, p.urun, 'Ekili değil')}</label>
     <label>Ekim tarihi<input type="date" name="ekim" value="${esc(p.ekim||'')}"></label>
+    <label>Kullanım${secim('amac', AMAC, p.amac||(p.urun==='arpa'?'dane':'silaj'))}</label>
     <label>Sulama${secim('sulama', SULAMA, p.sulama||'salma')}</label>
     <label>Toprak${secim('toprak', TOPRAK, p.toprak||'tinli')}</label>
     <label>Su tutma kapasitesi, mm/m (toprak analizin varsa; boşsa toprak türüne göre)<input type="number" name="su_tutma" min="30" max="300" step="1" inputmode="numeric" value="${esc(p.su_tutma||'')}" placeholder="${{kumlu:70,tinli:150,killi_tinli:170,killi:190}[p.toprak||'tinli']}"></label>
@@ -608,7 +702,7 @@ function bilgiFormu(t, geom){
     <label>Hasat tarihi (hasat edince gir; boşsa tahmin edilir)<input type="date" name="hasat" value="${esc(p.hasat||'')}"></label>
     <div class="btns"><button value="iptal" formnovalidate>Vazgeç</button><button class="ana-btn" value="tamam">Kaydet</button></div>`,
   async fd=>{
-    const yeni={ad:fd.get('ad').trim(), urun:fd.get('urun')||null, ekim:fd.get('ekim')||null, sulama:fd.get('sulama'), toprak:fd.get('toprak'), hasat:fd.get('hasat')||null, su_tutma:fd.get('su_tutma')?Number(fd.get('su_tutma')):null};
+    const yeni={ad:fd.get('ad').trim(), urun:fd.get('urun')||null, ekim:fd.get('ekim')||null, sulama:fd.get('sulama'), toprak:fd.get('toprak'), hasat:fd.get('hasat')||null, amac:fd.get('amac'), su_tutma:fd.get('su_tutma')?Number(fd.get('su_tutma')):null};
     if(yeni.urun && !yeni.ekim){ bildir('Ürün seçtiysen ekim tarihini de gir.'); return false }
     const id = t?.id || 't'+Date.now().toString(36);
     S.fc = await GH.degistir('docs/veri/alanlar.geojson', fc=>{
@@ -717,13 +811,20 @@ function sec_(id){ S.secili=id; S.tarih=null; history.replaceState(null,'',id?'#
   if(id && innerWidth<=880) $('#panel').scrollIntoView({behavior:'smooth'});
   if(id){ const k=S.katmanlar[id]; if(k) harita.fitBounds(k.getBounds(), {padding:[30,30], maxZoom:17}) } }
 $('#panel').addEventListener('click', e=>{
-  const el=e.target.closest('[data-sec],[data-geri],[data-katman],[data-tarih],[data-sulekle],[data-sulsil],[data-bilgi],[data-sinir],[data-sil],[data-sezon]'); if(!el) return;
+  const el=e.target.closest('[data-sec],[data-geri],[data-katman],[data-tarih],[data-sulekle],[data-sulsil],[data-bilgi],[data-sinir],[data-sil],[data-sezon],[data-gubrekle],[data-gubretamam],[data-gubresil]'); if(!el) return;
   const t=tarlalar().find(x=>x.id===S.secili);
   if(el.dataset.sec!=null) sec_(el.dataset.sec);
   else if(el.dataset.geri!=null) sec_(null);
   else if(el.dataset.katman){ S.katman=el.dataset.katman; ls.set('katman', S.katman); ciz() }
   else if(el.dataset.tarih){ S.tarih=el.dataset.tarih; if(el.dataset.isil) S.katman='isil'; else if(S.katman==='yok' || (S.katman==='isil' && !el.closest('.tarihler'))) S.katman='ndvi'; ciz() }
   else if(el.dataset.sulekle!=null){ if(yetki()) sulamaFormu(t) }
+  else if(el.dataset.gubrekle!=null){ if(yetki()) gubreFormu(t, false) }
+  else if(el.dataset.gubretamam!=null){ if(yetki()) gubreFormu(t, true) }
+  else if(el.dataset.gubresil!=null && yetki()){
+    const k=S.gubreler[+el.dataset.gubresil];
+    GH.degistir('docs/veri/gubreler.json', a=>{ let sil=false; return (a||[]).filter(x=>{ if(!sil && x.alan===k.alan && x.t===k.t && x.urun===k.urun && x.kg===k.kg){ sil=true; return false } return true }) }, `${t.ad}: gübre kaydı silindi`)
+      .then(a=>{S.gubreler=a; ciz(); bildir('Kayıt silindi.')}).catch(err=>bildir(hataMetni(err), 8000));
+  }
   else if(el.dataset.bilgi!=null){ if(yetki()) bilgiFormu(t) }
   else if(el.dataset.sinir!=null) sinirDuzenle(t);
   else if(el.dataset.sezon!=null){ if(yetki()) sezonFormu(t, el.dataset.sezon) }
