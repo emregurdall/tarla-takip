@@ -1038,30 +1038,36 @@
   "imza": {
    "tmxlljdy1": {
     "imza": "bekle||ure:13.0",
-    "t": "2026-12-20"
+    "kayit": 0,
+    "t": "2026-12-21"
    },
    "tmxllkfot": {
     "imza": "uygula|2026-12-23|amonyum_sulfat:7.0",
-    "t": "2026-12-20"
+    "kayit": 0,
+    "t": "2026-12-21"
    },
    "tmxllljvh": {
     "imza": "bekle||ure:13.0",
-    "t": "2026-12-20"
+    "kayit": 0,
+    "t": "2026-12-21"
    },
    "tmxllmeyx": {
     "imza": "bekle||ure:13.0",
-    "t": "2026-12-20"
+    "kayit": 0,
+    "t": "2026-12-21"
    },
    "tmxlln9oc": {
     "imza": "bekle||ure:13.0",
-    "t": "2026-12-20"
+    "kayit": 0,
+    "t": "2026-12-21"
    },
    "tmxlrz3jo": {
     "imza": "bekle||ure:13.0",
-    "t": "2026-12-20"
+    "kayit": 0,
+    "t": "2026-12-21"
    }
   },
-  "hafta": "2026-51",
+  "hafta": "2026-52",
   "hatirlatilan": {}
  },
  "ecostress": {
