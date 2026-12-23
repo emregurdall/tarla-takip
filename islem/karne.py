@@ -12,6 +12,7 @@ from .gubre import URUNLER as GUBRELER
 
 TAHIL = ("bugday", "arpa")
 YESIL = 0.7         # bu NDVI ve üstü "tam yeşil" gün sayılır
+KARS_GUN = 60       # gelişim karşılaştırması ekimden bu kadar gün sonra başlar (daha erken yanıltır)
 BOSLUK = 40         # iki görüntü arası bundan uzunsa arası doldurulmaz
 UYARI_ADI = {"ndvi": "gelişme gerilemesi", "klorofil": "klorofil düşüşü", "klorofil_bolge": "klorofil düşüşü (bölge)",
              "gerileme": "bölgesel gerileme", "su_birikintisi": "su birikintisi", "don": "don", "sicak": "aşırı sıcak",
@@ -164,13 +165,13 @@ def karsilastir(k, hepsi):
 
     # gelişim: aynı gün sayısına kadar (±10 gün) gelmiş tarlalarla
     esg = [x["gelisim"]["ort"] for x in es if x.get("gelisim") and abs(x["gun"] - k["gun"]) <= 10]
-    if g and esg:
+    if g and esg and k["gun"] >= KARS_GUN:
         kars["ndvi"] = round(statistics.median(esg), 3)
         f = g["ort"] - kars["ndvi"]
         if abs(f) >= 0.05:
             y.append(f"Uydu gelişimi öteki tarlalardan {'güçlü' if f > 0 else 'zayıf'} (ortalama NDVI {_s(g['ort'], 2)}, onlarda {_s(kars['ndvi'], 2)}).")
     gn = k.get("gecmis_ndvi")
-    if g and gn:
+    if g and gn and k["gun"] >= KARS_GUN:
         f = g["ort"] - gn["ort"]
         if abs(f) >= 0.05:
             y.append(f"Bu tarlanın geçmiş {gn['n']} sezonuna göre gelişim {'daha iyi' if f > 0 else 'daha zayıf'} "
