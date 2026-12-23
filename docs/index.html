@@ -6,79 +6,137 @@
 <title>Tarla takip</title>
 <meta name="description" content="Sentinel-2 uydu görüntüleriyle tarla NDVI takibi, su bilançosu ve sulama uyarıları.">
 <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=Barlow:wght@400;500;600&family=Barlow+Condensed:wght@600;700&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=Barlow:wght@400;500;600;700&family=Barlow+Condensed:wght@600;700&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.css">
 <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@geoman-io/leaflet-geoman-free@2.17.0/dist/leaflet-geoman.css">
 <style>
-:root{color-scheme:light dark;--bg:light-dark(#fff,#0f1712);--ink:light-dark(#14201a,#e4ece6);--soluk:light-dark(#56665c,#9fb2a5);--cizgi:light-dark(#dce4de,#26342b);--kutu:light-dark(#f2f6f3,#17221c);--koyu:#17432b;--vurgu:#e9a21b;--acil:#d7301f;--yakin:#ee7d1a;--izle:#d4ae12;--iyi:#2f9e57;--pasif:#8a948e;--mavi:#2b7bba}
+:root{color-scheme:light dark;--zemin:light-dark(#f2f5f0,#0d140f);--kart:light-dark(#fff,#17221b);--yesil:light-dark(#1f6b3a,#6fc48b);--su:light-dark(#1a5f92,#7fb9e6);--amber:light-dark(#8a5200,#f0b23a);--bg:light-dark(#fff,#0f1712);--ink:light-dark(#14201a,#e4ece6);--soluk:light-dark(#56665c,#9fb2a5);--cizgi:light-dark(#dce4de,#26342b);--kutu:light-dark(#f2f6f3,#17221c);--koyu:#17432b;--vurgu:#e9a21b;--acil:#d7301f;--yakin:#ee7d1a;--izle:#d4ae12;--iyi:#2f9e57;--pasif:#8a948e;--mavi:#2b7bba}
 *{box-sizing:border-box;min-width:0}
-body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 Barlow,system-ui,sans-serif;overflow-x:clip}
+body{margin:0;background:var(--zemin);color:var(--ink);font:16px/1.5 Barlow,system-ui,sans-serif;overflow-x:clip}
 h1,h2,h3{font-family:"Barlow Condensed",Barlow,sans-serif;line-height:1.05;margin:0}
 button,select,input{font:inherit;font-size:16px;color:inherit}
 button{cursor:pointer;min-height:44px;border-radius:10px;border:1px solid var(--cizgi);background:var(--kutu);padding:0 14px}
 button:focus-visible,select:focus-visible,input:focus-visible{outline:3px solid var(--vurgu);outline-offset:2px}
-.ana-btn{background:var(--vurgu);border-color:var(--vurgu);color:#1d1503;font-weight:600}
+.ana-btn{background:#f0b23a;border-color:#f0b23a;color:#1d1503;font-weight:600}
 .durum-acil{--d:var(--acil)}.durum-yakin{--d:var(--yakin)}.durum-izle{--d:var(--izle)}.durum-iyi{--d:var(--iyi)}.durum-pasif{--d:var(--pasif)}
 @media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
 </style>
 </head>
 <body>
 <style>
-header{background:var(--koyu);color:#fff;display:flex;align-items:center;gap:12px;padding:10px 16px;flex-wrap:wrap}
-header h1{font-size:34px;letter-spacing:.01em}
-header .meta{font-size:14px;opacity:.85;flex:1 1 220px}
-header button{background:transparent;color:#fff;border-color:rgba(255,255,255,.35)}
-header .ana-btn{background:var(--vurgu);color:#1d1503}
-@media(max-width:600px){header{padding:8px 12px;gap:8px}header h1{font-size:27px}header .meta{order:5;flex-basis:100%;font-size:13px}header button{min-height:40px;padding:0 11px}}
-#calisiyor{display:none;font-size:14px;background:rgba(255,255,255,.14);padding:4px 10px;border-radius:99px}
-</style>
-<header>
-  <h1>Tarla takip</h1>
-  <div class="meta" id="meta">Yükleniyor…</div>
-  <span id="calisiyor">Hesaplanıyor…</span>
-  <div id="sorun" class="meta" hidden role="status" style="order:9;flex-basis:100%;font-weight:600"></div>
-  <button class="ana-btn" id="ekle">+ Tarla ekle</button>
-  <button id="ayarBtn">Ayarlar</button>
-</header>
-
-<style>
-main{display:grid;grid-template-columns:minmax(0,1fr) 440px;height:calc(100dvh - 64px)}
-#haritaKap{position:relative}
+#calisiyor{display:none;position:fixed;left:50%;top:12px;transform:translateX(-50%);z-index:1500;font-size:14px;font-weight:600;background:#14201a;color:#fff;padding:6px 14px;border-radius:99px}
+main{display:grid;grid-template:"nav harita" auto "panel harita" minmax(0,1fr)/440px minmax(0,1fr);height:100dvh}
+#menu{grid-area:nav;display:flex;gap:4px;padding:12px 16px 4px;background:var(--zemin)}
+#menu button{flex:1;border:0;background:transparent;border-radius:12px;font-size:15px;font-weight:600;color:var(--soluk);display:flex;align-items:center;justify-content:center;gap:7px;padding:0 8px}
+#menu button[aria-current=page]{background:var(--koyu);color:#fff}
+#menu svg{width:20px;height:20px;flex:none}
+#menu [data-git=harita]{display:none}
+#panel{grid-area:panel;overflow:auto;padding:8px 16px 32px}
+#haritaKap{grid-area:harita;position:relative;isolation:isolate}
 #harita{position:absolute;inset:0;background:#2a332d}
-#panel{overflow:auto;padding:18px 18px 40px;border-left:1px solid var(--cizgi)}
-@media(max-width:880px){main{display:block;height:auto}#haritaKap{height:56vh}#panel{border:0}}
-.piksel{image-rendering:pixelated}
-.etiket{background:rgba(10,20,14,.62);color:#fff;border:0;box-shadow:none;font:600 13px Barlow,sans-serif;padding:2px 7px}
+.etiket{background:#fff;color:#16211b;border:0;border-radius:10px;box-shadow:0 1px 4px rgba(0,0,0,.35);font:600 14px Barlow,sans-serif;padding:3px 9px}
 .etiket::before{display:none}
-#cizimBar{position:absolute;left:12px;right:12px;bottom:14px;z-index:800;display:none;background:var(--bg);border-radius:14px;padding:12px;box-shadow:0 6px 24px rgba(0,0,0,.35);gap:8px;flex-wrap:wrap;align-items:center}
+.etiket.simdi{background:#f0b23a;color:#1d1503}.etiket.acil{background:#c62f1c;color:#fff}.etiket.bosta{background:#22302a;color:#fff}.etiket.secili{outline:3px solid #fff;outline-offset:1px}
+#harita.uzak .etiket:not(.secili){display:none}
+#katmanlar{position:absolute;left:12px;right:12px;top:12px;z-index:700;pointer-events:none}
+#katmanlar .seg{pointer-events:auto;background:var(--kart);border:0;padding:3px;border-radius:14px;box-shadow:0 2px 10px rgba(0,0,0,.25);scrollbar-width:none}
+#katmanlar .seg button{border-radius:11px;font-weight:600;font-size:15px}
+.leaflet-top{margin-top:62px}
+#gecis{position:absolute;left:12px;right:12px;bottom:26px;z-index:700;max-width:540px;margin:auto;background:var(--kart);border-radius:18px;padding:8px;box-shadow:0 4px 18px rgba(0,0,0,.3)}
+.gecis-ust{display:grid;grid-template-columns:52px minmax(0,1fr) 52px;align-items:center;gap:6px}
+.gecis-ust button{min-height:52px;border:0;border-radius:13px;padding:0;display:grid;place-items:center}
+.gecis-ust .ok{background:var(--koyu);color:#fff}
+.gecis-ust .orta{background:transparent;text-align:center;line-height:1.2}
+.gecis-ust .orta b{display:block;font:700 23px/1.1 "Barlow Condensed",Barlow,sans-serif}
+.gecis-ust .orta small{color:var(--soluk);font-size:14px}
+.gecis-alt{display:flex;gap:6px;margin-top:8px}.gecis-alt button{flex:1;font-weight:600;font-size:15px}
+#gecis .lejant{margin:8px 6px 2px}
+#konum{position:absolute;right:12px;z-index:699;bottom:200px;width:48px;height:48px;padding:0;border:0;border-radius:14px;background:var(--kart);display:grid;place-items:center;box-shadow:0 2px 10px rgba(0,0,0,.25)}
+#cizimBar{position:absolute;left:12px;right:12px;bottom:26px;z-index:800;display:none;background:var(--kart);border-radius:14px;padding:12px;box-shadow:0 6px 24px rgba(0,0,0,.35);gap:8px;flex-wrap:wrap;align-items:center}
 #cizimBar p{margin:0;flex:1 1 220px;font-size:15px}
-#konum{position:absolute;left:10px;bottom:28px;z-index:700;background:var(--bg)}
+body.cizimde #gecis,body.cizimde #katmanlar,body.cizimde #konum{display:none}
 .lejant{display:flex;align-items:center;gap:8px;font-size:13px;color:var(--soluk);margin-top:8px}
 .lejant i{flex:1;height:10px;border-radius:5px}
+@media(max-width:880px){
+  main{display:block;height:auto;padding-bottom:calc(72px + env(safe-area-inset-bottom))}
+  #menu{position:fixed;left:0;right:0;bottom:0;z-index:1200;background:var(--kart);border-top:1px solid var(--cizgi);padding:6px 6px calc(8px + env(safe-area-inset-bottom))}
+  #menu button{flex-direction:column;gap:2px;font-size:13px;min-height:52px}
+  #menu button[aria-current=page]{background:transparent;color:var(--yesil);font-weight:700}
+  #menu svg{width:22px;height:22px}#menu [data-git=harita]{display:flex}
+  #haritaKap{display:none}
+  .gor-harita #haritaKap{display:block;height:calc(100dvh - 72px - env(safe-area-inset-bottom))}.gor-harita #panel{display:none}
+  .gor-harita main{padding-bottom:0}
+  .gor-tarla #haritaKap{display:block;height:252px}
+  .gor-tarla #katmanlar,.gor-tarla #konum,.gor-tarla #gecis .lejant,.gor-tarla .gecis-alt,.gor-tarla .leaflet-control-container{display:none}
+  .gor-tarla #gecis{left:0;right:0;bottom:12px;background:none;box-shadow:none;padding:0 12px;pointer-events:none}
+  .gor-tarla .gecis-ust{grid-template-columns:52px 1fr 52px}.gor-tarla .gecis-ust button{pointer-events:auto}.gor-tarla .gecis-ust .orta{visibility:hidden}
+  .gor-tarla .gecis-ust .ok{background:#fff;color:#17432b;box-shadow:0 1px 6px rgba(0,0,0,.35)}
+  .gor-tarla #panel{position:relative;z-index:1;margin-top:0;padding-top:14px;background:var(--zemin)}
+  .leaflet-control-zoom{display:none}
+  #bildirim{bottom:calc(92px + env(safe-area-inset-bottom))!important}
+}
 </style>
+<span id="calisiyor" role="status">Hesaplanıyor…</span>
 <main>
+  <nav id="menu" aria-label="Ana menü">
+    <button type="button" data-git=""><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 6l2 2 3-3M4 15l2 2 3-3M13 7h7M13 16h7"/></svg>Bugün</button>
+    <button type="button" data-git="harita"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linejoin="round" aria-hidden="true"><path d="M3 6l6-2 6 2 6-2v14l-6 2-6-2-6 2zM9 4v14M15 6v14"/></svg>Harita</button>
+    <button type="button" data-kaydetsec><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 8v8M8 12h8"/></svg>Kaydet</button>
+    <button type="button" data-git="karne"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" aria-hidden="true"><path d="M5 20v-9M12 20V4M19 20v-6"/></svg>Karne</button>
+  </nav>
   <div id="haritaKap">
     <div id="harita" role="application" aria-label="Tarla haritası"></div>
-    <button id="konum" title="Konumuma git">Konumum</button>
+    <div id="katmanlar"></div>
+    <button id="konum" title="Konumuma git" aria-label="Konumuma git"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="6"/><path d="M12 2v4M12 18v4M2 12h4M18 12h4"/></svg></button>
+    <div id="gecis"></div>
     <div id="cizimBar"><p id="cizimYazi"></p><span id="cizimBtn"></span></div>
   </div>
 
 <style>
+.ust{display:flex;justify-content:space-between;align-items:center;gap:12px;min-height:44px}.ust span{font-size:15px;font-weight:600;color:var(--soluk)}
+.ikon{width:44px;height:44px;border-radius:50%;border:0;padding:0;background:var(--kart);display:grid;place-items:center;flex:none}
+#panel h1{font-size:37px;font-weight:700;line-height:1.03;margin:2px 4px 16px}
+.kart{background:var(--kart);border-radius:20px;padding:16px 18px;margin:0 0 12px}
+.is-ust{display:flex;justify-content:space-between;gap:10px;font-weight:600;color:var(--yesil)}.is-ust small{font-weight:400;font-size:14px;color:var(--soluk)}
+.is h2{font-size:27px!important;font-weight:700;margin:5px 0 0}.is p{margin:5px 0 0;color:var(--soluk);line-height:1.4}
+.is.koyu{background:var(--koyu);color:#fff}.is.koyu .is-ust{color:#f0b23a}.is.koyu p,.is.koyu small{color:#dce8e0!important}
+.is.alarm{background:#a82a18;color:#fff}.is.alarm .is-ust{color:#ffd9a0}.is.alarm p,.is.alarm small{color:#ffe6df!important}
+.is .btns{display:flex;gap:10px;margin-top:14px}.is .btns button{flex:1;min-height:48px;border-radius:12px;font-weight:600}
+.is.koyu .btns button:not(.ana-btn),.is.alarm .btns button:not(.ana-btn){background:transparent;border-color:rgba(255,255,255,.45);color:#fff}
+.dokum{list-style:none;margin:10px 0 0;padding:0}.dokum li{display:flex;justify-content:space-between;gap:10px;padding:7px 0;border-top:1px solid var(--cizgi)}
+.koyu .dokum li,.alarm .dokum li{border-color:rgba(255,255,255,.22)}
+.dokum b{font-variant-numeric:tabular-nums}.dokum .top{border-top:2px solid var(--koyu);font-weight:700}.koyu .dokum .top{border-color:#fff}
+.bolum-ad{font:700 17px Barlow,sans-serif!important;margin:22px 4px 8px!important;display:flex;justify-content:space-between;align-items:center;gap:10px}
+.bolum-ad button{min-height:40px;font:600 14px Barlow,sans-serif}
+.havalar{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:4px;margin:0 4px;text-align:center;font-size:14px;line-height:1.4}
+.havalar span{color:var(--soluk)}.havalar div>*{display:block}.havalar i{font-style:normal;font-weight:600;color:var(--su);min-height:20px}
+.tlist{list-style:none;margin:0;padding:4px 14px;background:var(--kart);border-radius:20px}
+.tlist li+li{border-top:1px solid var(--cizgi)}
+.tlist button{width:100%;display:flex;align-items:center;gap:12px;padding:9px 0;border:0;border-radius:0;background:none;text-align:left}
+.tlist .ad{flex:1;line-height:1.25}.tlist .ad b{display:block;font-size:17px;font-weight:600}.tlist .ad small{color:var(--soluk);font-size:14px}
+.tlist .du{font-size:14px;font-weight:600;color:var(--soluk);text-align:right}.du.simdi,.du.gubre{color:var(--amber)!important}.du.acil{color:light-dark(#b3271a,#ff8d7c)!important}.du.iyi{color:var(--yesil)!important}
+.kucuk{width:42px;height:42px;flex:none;object-fit:contain}
+.dipnot{font-size:13px;color:var(--soluk);margin:18px 4px 0}
+.sorun{background:light-dark(#fdf0d6,#3a2c10);border-radius:14px;padding:10px 14px;margin:0 0 12px;font-size:15px}
+.sekmeler{position:sticky;top:0;z-index:5;background:var(--zemin);padding:8px 0;margin-bottom:6px}
+.sekmeler>div{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:3px;background:light-dark(#dfe7dc,#1d2a22);border-radius:14px;padding:4px}
+.sekmeler button{border:0;background:transparent;border-radius:11px;padding:0;font-weight:600;font-size:15px}
+.sekmeler button[aria-selected=true]{background:light-dark(#fff,#35523f)}
+.uc{padding:2px 18px}.uc>button{width:100%;display:flex;align-items:center;gap:12px;border:0;border-radius:0;background:none;text-align:left;padding:13px 0;line-height:1.3}.uc>button+button{border-top:1px solid var(--cizgi)}
+.uc span:first-child{width:64px;flex:none;color:var(--soluk)}.uc span:nth-child(2){flex:1;font-weight:600}.uc b{font:700 24px "Barlow Condensed",Barlow,sans-serif}
+.kart>h3:first-child{margin-top:0!important}
+#panel details{margin:10px 0}#panel summary{cursor:pointer;min-height:44px;display:flex;align-items:center;font-weight:600}#panel summary::before{content:"›";margin-right:8px;font-size:20px;transition:transform .15s}#panel details[open]>summary::before{transform:rotate(90deg)}
+.sezonlar li>span{line-height:1.35}.sezonlar small{display:block}.sezonlar .iptal{opacity:.55}
+.karne-t .baglanti{text-align:left;font-weight:600}
 .ozet{display:flex;gap:8px;flex-wrap:wrap;margin:0 0 14px}
 .cip{display:inline-flex;align-items:center;gap:6px;border-radius:99px;padding:3px 11px;font-size:14px;font-weight:600;background:color-mix(in srgb,var(--d,var(--pasif)) 16%,transparent);color:var(--ink)}
 .cip::before{content:"";width:9px;height:9px;border-radius:50%;background:var(--d,var(--pasif))}
-.liste{list-style:none;margin:0;padding:0;display:grid;gap:8px}
-.satir{width:100%;display:grid;grid-template-columns:6px minmax(0,1fr) auto;gap:12px;align-items:center;text-align:left;padding:10px 12px 10px 0;background:var(--bg);overflow:hidden}
-.satir .serit{align-self:stretch;background:var(--d)}
-.satir b{display:block;font-size:18px}
-.satir small{display:block;color:var(--soluk);font-size:14px}
-.satir .sag{text-align:right}
 .bos{background:var(--kutu);border-radius:14px;padding:20px}
 .bos h2{font-size:28px;margin-bottom:8px}
-#panel h2{font-size:32px}
-#panel h3{font-size:21px;margin:26px 0 8px}
+#panel h2{font-size:34px;font-weight:700}
+#panel h3{font-size:21px;margin:22px 0 8px}
 .alt{color:var(--soluk);margin:6px 0 14px}
-.kutu{border-left:6px solid var(--d);background:color-mix(in srgb,var(--d) 12%,var(--bg));padding:12px 14px;border-radius:0 12px 12px 0}
+.kutu{background:color-mix(in srgb,var(--d) 13%,var(--kart));padding:14px 16px;border-radius:16px}
 .kutu>b{font-size:22px;font-family:"Barlow Condensed",sans-serif;display:block}
 .yorum{padding-left:20px;margin:14px 0 0}
 .saglik{--d:#8e44ad;margin-top:10px}
@@ -114,7 +172,6 @@ svg text{fill:var(--soluk);font:12px Barlow,sans-serif}
 .sulist small{color:var(--soluk)}
 .islemler{display:flex;gap:8px;flex-wrap:wrap;margin-top:26px}
 .tehlike{color:var(--acil)}
-.geri{margin-bottom:12px}
 .gubre-kutu{--d:#1f6fb2}.gubre-kutu .gsatir,.kutu .gsatir{display:block;margin:4px 0}.kutu small{display:block;color:var(--soluk);margin-top:4px}
 .cip.gubre-cip{--d:#1f6fb2;margin-top:4px}
 .gliste{margin:6px 0 0;padding-left:18px}.gliste li{margin:5px 0}.gliste small{color:var(--soluk)}
@@ -175,7 +232,9 @@ const SIRA = {acil:0, yakin:1, izle:2, iyi:3, yeni:4, eksik:5, sezon_disi:6};
 const EVRE = {baslangic:'başlangıç', gelisme:'gelişme', orta:'tam gelişme', gec:'olgunlaşma'};
 const AY = ['Oca','Şub','Mar','Nis','May','Haz','Tem','Ağu','Eyl','Eki','Kas','Ara'];
 const RENK = {acil:'#d7301f', yakin:'#ee7d1a', izle:'#d4ae12', iyi:'#2f9e57', pasif:'#c9d1cb'};
-const NDVI_R = [[-0.1,'#a50026'],[0.15,'#f46d43'],[0.3,'#fee08b'],[0.45,'#d9ef8b'],[0.6,'#66bd63'],[0.75,'#1a9850'],[0.9,'#006837']];
+// Uydu resimleri ESKI renklerle üretilir (uydu.py); sayfada çıplak toprak kahverengi görünsün diye yeni renge çevrilir
+const NDVI_ESKI = [[-0.1,'#a50026'],[0.15,'#f46d43'],[0.3,'#fee08b'],[0.45,'#d9ef8b'],[0.6,'#66bd63'],[0.75,'#1a9850'],[0.9,'#006837']];
+const NDVI_R = [[0,'#8a6a4a'],[0.15,'#a5835c'],[0.27,'#d2bd72'],[0.4,'#b9cf63'],[0.55,'#6fb04a'],[0.75,'#2f8a3c'],[0.95,'#10532b']];
 const FARK_R = [[-0.3,'#b2182b'],[-0.15,'#ef8a62'],[-0.05,'#fddbc7'],[0,'#f7f7f7'],[0.05,'#d9f0d3'],[0.15,'#7fbf7b'],[0.3,'#1b7837']];
 const NDRE_R = [[-0.05,'#a6611a'],[0.1,'#e9d16f'],[0.2,'#c2df6f'],[0.3,'#78c35a'],[0.45,'#2e9a46'],[0.6,'#0b5d2c']];
 const TVDI_R = [[0,'#2166ac'],[0.2,'#67a9cf'],[0.4,'#d1e5f0'],[0.5,'#fddbc7'],[0.6,'#f4a582'],[0.8,'#d6604d'],[1,'#b2182b']];
@@ -192,7 +251,7 @@ const gunFark = (a,b) => Math.round((Date.parse(b)-Date.parse(a))/864e5);
 const b64yap = s => {const b=new TextEncoder().encode(s); let t=''; for(let i=0;i<b.length;i+=0x8000) t+=String.fromCharCode(...b.subarray(i,i+0x8000)); return btoa(t)};
 const b64coz = s => new TextDecoder().decode(Uint8Array.from(atob(s.replace(/\s/g,'')), c=>c.charCodeAt(0)));
 
-const S = {veri:null, fc:{type:'FeatureCollection',features:[]}, sulamalar:[], tg:[], gubreler:[], tgGubre:[], hasatlar:[], tgHasat:[], sezonDuz:{}, secili:null, katman: ls.get('katman')||'ndvi', tarih:null, katmanlar:{}, cizim:null, yuklendi:0};
+const S = {veri:null, fc:{type:'FeatureCollection',features:[]}, sulamalar:[], tg:[], gubreler:[], tgGubre:[], hasatlar:[], tgHasat:[], sezonDuz:{}, secili:null, katman: ls.get('katman')||'ndvi', tarih:null, katmanlar:{}, cizim:null, yuklendi:0, gor:'bugun', tab:'ozet', isler:[]};
 
 function bildir(m, sure=4500){const b=$('#bildirim'); b.textContent=m; b.style.display='block'; clearTimeout(bildir.t); bildir.t=setTimeout(()=>b.style.display='none', sure)}
 
@@ -313,12 +372,12 @@ async function yukle(){
   if(tgh.status==='fulfilled' && Array.isArray(tgh.value)) S.tgHasat = tgh.value;
   S.yuklendi = Date.now();
   const v2=S.veri;
-  $('#meta').textContent = v2 ? `Güncelleme ${uzun(v2.guncelleme.slice(0,10))} ${v2.guncelleme.slice(11,16)}` + (v2.son_goruntu?` · son uydu geçişi ${kisa(v2.son_goruntu)}`:'') + (v2.telegram?' · Telegram bağlı':'') : 'Henüz hesaplama yapılmadı';
+  S.meta = v2 ? `Güncelleme ${uzun(v2.guncelleme.slice(0,10))} ${v2.guncelleme.slice(11,16)}` + (v2.son_goruntu?` · son uydu geçişi ${kisa(v2.son_goruntu)}`:'') + (v2.telegram?' · Telegram bağlı':'') : 'Henüz hesaplama yapılmadı';
   const eskiSa = v2 ? (Date.now()-Date.parse(v2.guncelleme))/36e5 : 0, sorun=[];
   if(eskiSa>24) sorun.push(`Hesaplama ${Math.round(eskiSa/24)} gündür yenilenmedi; gördüğün değerler eski.`);
   for(const k of v2?.kaynak_sorun||[]) sorun.push(`${k.ad} ${uzun(k.son.slice(0,10))} tarihinden beri alınamıyor: ${k.etki}.`);
-  $('#sorun').textContent = sorun.join(' '); $('#sorun').hidden = !sorun.length;
-  ciz(); const ilk=!yukle.oldu; yukle.oldu=true; if(ilk) sinirlaraSigdir();
+  S.sorun = sorun.join(' ');
+  const ilk=!yukle.oldu; yukle.oldu=true; if(ilk||S.gor==='tarla') adresten(); if(!S.cizim) ciz(); if(ilk) uydur(false);
 }
 function tarlalar(){
   const son = Object.fromEntries((S.veri?.alanlar||[]).map(a=>[a.id,a]));
@@ -344,68 +403,255 @@ L.control.layers({'Uydu':uyduK, 'Harita':sokakK}, null, {position:'topright'}).a
 const resimG = L.layerGroup().addTo(harita);
 const alanG = L.featureGroup().addTo(harita);
 
-function sinirlaraSigdir(){ const b=alanG.getBounds(); if(b.isValid()) harita.fitBounds(b, {padding:[30,30], maxZoom:16}) }
+const mobil = () => innerWidth<=880;
+harita.on('zoomend', ()=>$('#harita').classList.toggle('uzak', harita.getZoom()<13));
+// Tarla sırası: birbirine yakın en büyük küme (merkez) batıdan doğuya, sonra uzaktakiler
+function sira(){
+  const ts=tarlalar().map(t=>{ const b=L.geoJSON(t.f.geometry).getBounds().getCenter(); return {t, c:b} });
+  let kume=[];
+  for(const a of ts){ const k=[a]; for(const x of k) for(const y of ts) if(!k.includes(y) && x.c.distanceTo(y.c)<2500) k.push(y); if(k.length>kume.length) kume=k }
+  const diger=ts.filter(x=>!kume.includes(x));
+  const g=l=>l.sort((a,b)=>a.c.lng-b.c.lng).map(x=>x.t);
+  return {merkez:g(kume), hepsi:[...g(kume), ...g(diger)]};
+}
+function uydur(animate=true){ // haritayı seçili tarlaya ya da merkez tarlalara yakınlaştır
+  if(!$('#haritaKap').offsetWidth) return;
+  if(harita._animatingZoom){ if(!uydur.bekle){ uydur.bekle=true; harita.once('zoomend', ()=>setTimeout(()=>{ uydur.bekle=false; if(!S.cizim) uydur(animate) })) } return }
+  harita.invalidateSize({animate:false});
+  const ids = S.secili&&S.katmanlar[S.secili] ? [S.secili] : sira().merkez.map(t=>t.id);
+  const b=L.latLngBounds([]); for(const id of ids) if(S.katmanlar[id]) b.extend(S.katmanlar[id].getBounds());
+  if(!b.isValid()) return;
+  const dar = mobil() && S.gor==='tarla';
+  harita.fitBounds(b, {paddingTopLeft: dar?[60,14]:[18,74], paddingBottomRight: dar?[60,14]:[18, 26+$('#gecis').offsetHeight+14], maxZoom:17, animate});
+}
+function hareket(){ // tarla sayfasındaki küçük harita sayfayı kaydırırken parmağa takılmasın
+  const kilit = mobil() && S.gor==='tarla';
+  for(const h of ['dragging','touchZoom','doubleClickZoom','scrollWheelZoom']) harita[h]?.[kilit?'disable':'enable']();
+}
+// Uydu resmi: 10 m'lik kareler yumuşatılır ve tarlanın gerçek sınırına göre kesilir (değerler değişmez, yalnızca görünüm)
+const RESIM = new Map();
+const onalti = c => [1,3,5].map(i=>parseInt(c.slice(i,i+2),16));
+const rampa = r => Array.from({length:300}, (_,i)=>{ const v=-0.1+i/299*1.1; let k=1; while(k<r.length-1 && r[k][0]<v) k++;
+  const [a,ca]=r[k-1],[b,cb]=r[k], f=Math.min(1,Math.max(0,(v-a)/(b-a))), x=onalti(ca), y=onalti(cb); return x.map((q,j)=>q+(y[j]-q)*f) });
+const R_ESKI=rampa(NDVI_ESKI), R_YENI=rampa(NDVI_R), renkOnbellek=new Map();
+function yeniRenk(r,g,b){
+  const k=r<<16|g<<8|b; let y=renkOnbellek.get(k); if(y) return y;
+  let en=1e9, j=0; for(let i=0;i<300;i++){ const c=R_ESKI[i], u=(c[0]-r)**2+(c[1]-g)**2+(c[2]-b)**2; if(u<en){en=u;j=i} }
+  y = en<900 ? R_YENI[j] : [r,g,b]; renkOnbellek.set(k,y); return y;
+}
+function bulaniklastir(A, W, H, sigma, r){ // ağırlıklı (yalnızca dolu pikseller) ayrık Gauss
+  const w=[]; for(let i=-r;i<=r;i++) w.push(Math.exp(-i*i/(2*sigma*sigma)));
+  for(const [adim, n, m] of [[1,W,H],[W,H,W]]){
+    const B=new Float32Array(A.length), yan=adim===1?W:1;
+    for(let q=0;q<m;q++) for(let p=0;p<n;p++){ const o=(q*yan+p*adim)*4;
+      for(let i=Math.max(-r,-p); i<=r && p+i<n; i++){ const e=o+i*adim*4, a=w[i+r]; B[o]+=A[e]*a; B[o+1]+=A[e+1]*a; B[o+2]+=A[e+2]*a; B[o+3]+=A[e+3]*a } }
+    A=B;
+  }
+  return A;
+}
+function uyduResmi(t, o, katman){
+  const yol=`sonuc/img/${encodeURIComponent(t.id)}/${o.t}_${katman}.png`, anahtar=yol+JSON.stringify(t.f.geometry).length;
+  if(!RESIM.has(anahtar)) RESIM.set(anahtar, new Promise((tamam, hata)=>{
+    const im=new Image(); im.onerror=()=>{ RESIM.delete(anahtar); hata(new Error('resim yok: '+yol)) };
+    im.onload=()=>{ try{
+      const W=im.width, H=im.height, k=document.createElement('canvas'); k.width=W; k.height=H;
+      const c=k.getContext('2d', {willReadFrequently:true}); c.drawImage(im,0,0);
+      const px=c.getImageData(0,0,W,H), p=px.data, A=new Float32Array(p.length);
+      for(let i=0;i<p.length;i+=4) if(p[i+3]>20){ const y=katman==='ndvi'?yeniRenk(p[i],p[i+1],p[i+2]):[p[i],p[i+1],p[i+2]]; A[i]=y[0]; A[i+1]=y[1]; A[i+2]=y[2]; A[i+3]=1 }
+      const B=bulaniklastir(A,W,H,2.1,6), G=bulaniklastir(A,W,H,6,16);
+      for(let i=0;i<p.length;i+=4){ const S1=B[i+3]>0.4?B:G, a=S1[i+3]; if(a>1e-6){ p[i]=S1[i]/a; p[i+1]=S1[i+1]/a; p[i+2]=S1[i+2]/a; p[i+3]=255 } else p[i+3]=0 }
+      c.putImageData(px,0,0);
+      const kat=Math.min(6, Math.max(2, Math.round(1000/Math.max(W,H)))), b=document.createElement('canvas'); b.width=W*kat; b.height=H*kat;
+      const x=b.getContext('2d'); x.imageSmoothingEnabled=true; x.imageSmoothingQuality='high';
+      const [[gy,bt],[kz,dg]]=o.sinir; // resim enlem-boylamda doğrusal
+      const g=t.f.geometry, cok=g.type==='Polygon'?[g.coordinates]:g.coordinates;
+      x.beginPath();
+      for(const pl of cok) for(const h of pl){ h.forEach(([lng,lat],i)=>x[i?'lineTo':'moveTo']((lng-bt)/(dg-bt)*b.width, (kz-lat)/(kz-gy)*b.height)); x.closePath() }
+      x.clip('evenodd'); x.drawImage(k,0,0,b.width,b.height);
+      tamam(b.toDataURL('image/png'));
+    }catch(e){ hata(e) } };
+    im.src=yol;
+  }));
+  return RESIM.get(anahtar);
+}
+function kucukResimler(){
+  for(const el of document.querySelectorAll('img[data-kucuk]')){ const t=tarlalar().find(x=>x.id===el.dataset.kucuk), o=(t?.s?.gozlem||[]).filter(o=>o.sinir).at(-1);
+    if(o) uyduResmi(t, o, 'ndvi').then(u=>{ el.src=u; el.style.visibility='visible' }).catch(()=>{}) }
+}
 function gozlemSec(t){
   const r = KAYNAK(t, S.katman).filter(o=>KATMAN_VAR(o, S.katman));
   if(S.secili===t.id && S.tarih) return r.find(o=>o.t===S.tarih) || r.at(-1);
   return r.at(-1);
 }
 function haritaCiz(){
-  resimG.clearLayers(); alanG.clearLayers(); S.katmanlar={};
+  resimG.clearLayers(); alanG.clearLayers(); S.katmanlar={}; const cizNo=haritaCiz.no=(haritaCiz.no||0)+1;
   for(const t of tarlalar()){
-    const renk = RENK[DURUM[t.durum][1]];
+    const renk = RENK[DURUM[t.durum][1]], du=durumKisa(t), sec=S.secili===t.id;
     if(S.katman!=='yok'){
       const o = gozlemSec(t);
-      if(o) L.imageOverlay(`sonuc/img/${encodeURIComponent(t.id)}/${o.t}_${S.katman}.png`, o.sinir, {className:'piksel', opacity:.92, interactive:false}).addTo(resimG);
+      if(o) uyduResmi(t, o, S.katman).then(u=>{ if(cizNo===haritaCiz.no) L.imageOverlay(u, o.sinir, {opacity:.95, interactive:false}).addTo(resimG) }).catch(()=>{});
     }
-    const sec = S.secili===t.id;
-    const k = L.geoJSON(t.f.geometry, {pmIgnore:false, style:{color: sec?'#ffffff':renk, weight: sec?4:2.5, fillColor:renk, fillOpacity: S.katman==='yok'?0.3:0.02}});
-    k.bindTooltip(esc(t.ad), {permanent:true, direction:'center', className:'etiket'});
-    k.on('click', ()=>{ if(!S.cizim) sec_(t.id) });
+    const k = L.geoJSON(t.f.geometry, {pmIgnore:false, style:{color: ['acil','yakin'].includes(t.durum)&&!sec?renk:'#ffffff', weight: sec?4.5:2, opacity: sec?1:.85, fillColor:renk, fillOpacity: S.katman==='yok'?0.3:0.02}});
+    k.bindTooltip(esc(t.ad), {permanent:true, direction:'center', className:`etiket ${du.sinif} ${sec?'secili':''}`});
+    k.on('click', ()=>{ if(!S.cizim) mobil() ? (S.gor==='tarla' ? git('harita') : tarlaSec(t.id)) : git(t.id) });
     k.addTo(alanG); S.katmanlar[t.id]=k;
   }
 }
 
 // ---------- panel ----------
-function ciz(){ haritaCiz(); S.secili && tarlalar().some(t=>t.id===S.secili) ? detay() : liste() }
-function altBilgi(t){
-  return [URUN[t.p.urun], SULAMA[t.p.sulama], `${t.ha.toFixed(1)} ha`].filter(Boolean).join(' · ');
+const GOR_AD = {bugun:'', harita:'harita', karne:'karne'};
+function ciz(){
+  document.body.className = 'gor-'+S.gor + (S.cizim?' cizimde':'');
+  for(const b of document.querySelectorAll('#menu [data-git]')){ const e=b.dataset.git===(S.gor==='tarla'?'-':GOR_AD[S.gor]) || (!mobil() && S.gor==='harita' && b.dataset.git===''); e?b.setAttribute('aria-current','page'):b.removeAttribute('aria-current') }
+  haritaCiz(); $('#katmanlar').innerHTML=katmanSecici(); gecisCiz(); hareket();
+  if(S.gor==='tarla') detay(); else if(S.gor==='karne') karneler(); else bugunCiz();
+  kucukResimler();
 }
-function sagBilgi(t){
-  const tz=temizler(t).at(-1), su=t.s?.su||{};
-  return [tz?`NDVI ${tz.ndvi.toFixed(2)}`:'', (t.durum==='yakin'||t.durum==='izle')?`${su.gun_kaldi} gün`:''].filter(Boolean).join(' · ');
+// Adres: #harita, #karne, #<tarla> (Telegram bağlantıları da bunu kullanır). Telefonun geri tuşu çalışır.
+function adresten(){
+  const id=decodeURIComponent(location.hash.slice(1)), eski=S.gor+'|'+S.secili;
+  if(id==='harita'||id==='karne'||!id){ S.gor=id||'bugun'; if(id!=='harita') S.secili=null }
+  else if(!yukle.oldu || tarlalar().some(t=>t.id===id)){ S.gor='tarla'; S.secili=id } else { S.gor='bugun'; S.secili=null }
+  if(eski!==S.gor+'|'+S.secili) S.tarih=null;
 }
-function liste(){
-  const ts = tarlalar();
+function git(hedef, yerine){
+  const yeni=hedef?'#'+hedef:location.pathname+location.search;
+  if(decodeURIComponent(location.hash.slice(1))!==hedef) history[yerine?'replaceState':'pushState'](null,'',yeni);
+  const ayni=S.gor==='tarla' && hedef && !GOR_AD[hedef]; adresten(); if(S.gor==='tarla' && !ayni) S.tab='ozet';
+  ciz(); uydur(); if(!ayni) scrollTo(0,0); if(!ayni) $('#panel').scrollTop=0;
+}
+function tarlaSec(id){ S.secili=id; S.tarih=null; ciz(); uydur() } // haritada kalarak seç
+function gec(yon){ // önceki / sonraki tarla
+  const l=sira().hepsi.map(t=>t.id); if(!l.length) return;
+  if(S.gor==='tarla'){ const i=l.indexOf(S.secili); git(l[(i+yon+l.length)%l.length], true); return }
+  const hal=[null,...l], i=hal.indexOf(S.secili); const y=hal[(i+yon+hal.length)%hal.length];
+  mobil()||!y ? tarlaSec(y) : git(y);
+}
+function gecisCiz(){
+  const {merkez, hepsi}=sira(), t=hepsi.find(x=>x.id===S.secili), ok=(y,ad)=>`<button type="button" class="ok" data-gec="${y}" aria-label="${ad}"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="${y<0?'M15 5l-7 7 7 7':'M9 5l7 7-7 7'}"/></svg></button>`;
+  const o=t&&S.katman!=='yok'?gozlemSec(t):null;
+  $('#gecis').hidden=!hepsi.length;
+  $('#gecis').innerHTML = `<div class="gecis-ust">${ok(-1,'Önceki tarla')}<button type="button" class="orta" ${t?'data-ac':'data-merkez'}><span><b>${t?esc(t.ad):merkez.length>1?'Merkez tarlalar':'Tarlalar'}</b><small>${t?esc([durumKisa(t).yazi, o?`uydu ${kisa(o.t)}`:''].filter(Boolean).join(' · ')):`${merkez.length} tarla · oklarla gez`}</small></span></button>${ok(1,'Sonraki tarla')}</div>
+    ${t?`<div class="gecis-alt"><button type="button" data-merkez>Merkez tarlalar</button>${S.gor!=='tarla'?'<button type="button" class="ana-btn" data-ac>Tarla sayfası</button>':''}</div>`:''}${katmanLejant(true)}`;
+}
+$('#gecis').addEventListener('click', e=>{ const el=e.target.closest('button'); if(!el) return;
+  if(el.dataset.gec) gec(+el.dataset.gec);
+  else if(el.dataset.ac!=null) git(S.secili);
+  else if(el.dataset.merkez!=null) mobil() ? (S.secili=null, S.tarih=null, git('harita'), ciz(), uydur()) : git('') });
+$('#menu').addEventListener('click', e=>{ const el=e.target.closest('button'); if(!el || S.cizim) return;
+  if(el.dataset.kaydetsec!=null) return kaydetSec();
+  if(el.dataset.git==='harita' && S.gor==='harita'){ S.secili=null; S.tarih=null; ciz(); uydur(); return }
+  git(el.dataset.git) });
+
+function gunYakin(t){ const f=gunFark(bugun(), t); return f<=0?'Bugün':f===1?'Yarın':`${gunAdi(t)}, ${kisa(t)}` }
+const binlik = x => Math.round(x).toLocaleString('tr-TR');
+const bosMu = t => !t.p.urun || !t.p.ekim;
+// Az önce kaydettiğin ama hesaplamaya henüz girmemiş gübre / sulama
+function gubreBekleyen(t){
+  const g=t.s?.gubre, h=g?.bu_hafta; if(!h?.kalemler) return false;
+  const var_=new Set((g.kayitlar||[]).map(r=>r.t+r.urun+Number(r.kg)));
+  return gubreKayitlari(t).some(r=>Math.abs(gunFark(r.t, bugun()))<=5 && !var_.has(r.t+r.urun+Number(r.kg)) && h.kalemler.some(k=>k.urun===r.urun));
+}
+const sulamaBekleyen = t => [...S.sulamalar, ...S.tg].some(x=>x.alan===t.id && gunFark(x.t, bugun())<=5 && x.t>(t.s?.su?.son_sulama||''));
+function durumKisa(t){
+  const h=t.s?.gubre?.bu_hafta, su=t.s?.su||{};
+  if(t.durum==='yeni') return {yazi:'Hesaplanıyor', sinif:''};
+  if(bosMu(t)) return {yazi:'Boş', sinif:'bosta'};
+  if(t.durum==='sezon_disi') return {yazi: su.neden==='ekilmedi'?'Ekim bekliyor':'Hasat edildi', sinif:'bosta'};
+  if(t.durum==='acil' && !sulamaBekleyen(t)) return {yazi:'Sulama zamanı', sinif:'acil'};
+  if(t.durum==='yakin' && !sulamaBekleyen(t)) return {yazi:`${su.gun_kaldi} günde sulama`, sinif:'simdi'};
+  if(h?.karar==='uygula' && !gubreBekleyen(t)){ const f=gunFark(bugun(), h.gun); return {yazi:`Gübre ${f<=0?'bugün':f===1?'yarın':kisa(h.gun)}`, sinif:f<=0?'simdi':'gubre'} }
+  if(t.s?.saglik?.length) return {yazi:`${t.s.saglik.length} uyarı`, sinif:'gubre'};
+  if(t.durum==='izle') return {yazi:'Bu hafta sulama', sinif:'gubre'};
+  return {yazi:'Sorun yok', sinif:'iyi'};
+}
+function islerHesapla(ts){
+  const L_=[], ekle=(anahtar, is, t)=>{ const v=L_.find(x=>x.anahtar===anahtar); v?v.ts.push(t):L_.push({anahtar, ...is, ts:[t]}) };
+  for(const t of ts){
+    const su=t.s?.su||{}, h=t.s?.gubre?.bu_hafta;
+    if(['acil','yakin'].includes(t.durum) && !sulamaBekleyen(t)){ const g=t.durum==='acil'?bugun():ileri(su.gun_kaldi); ekle('su'+g, {tur:'su', gun:g, acil:t.durum==='acil'}, t) }
+    if(h?.karar==='uygula' && h.kalemler?.length && !gubreBekleyen(t)){ const g=h.gun<bugun()?bugun():h.gun;
+      ekle(['g', g, h.saat||'', t.s.gubre.yontem, h.kalemler.map(k=>k.urun+k.kg_da).join()].join('|'), {tur:'gubre', gun:g, saat:h.saat, damla:t.s.gubre.yontem==='damla', h}, t) }
+  }
+  return L_.sort((a,b)=>a.gun.localeCompare(b.gun) || (a.tur==='su'?-1:1));
+}
+const ileri = n => { const d=new Date(); d.setDate(d.getDate()+(n||0)); return `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}` };
+function isKarti(is, i, tek){
+  const n=is.ts.length, t=is.ts[0], koyu=is.acil?'alarm':gunFark(bugun(),is.gun)<=0||tek?'koyu':'';
+  let baslik, alt='', dokum='', btn='';
+  if(is.tur==='su'){
+    baslik = tek?'Sulama': n===1?`${t.ad}: sulama`:`${n} tarlada sulama`;
+    alt = is.acil?'Topraktaki su sulama sınırının altına indi.':'Topraktaki su o gün sulama sınırına iniyor.';
+    if(n>1||tek) dokum=is.ts.map(x=>[x.ad, `${Math.round(x.s.su.eksik_mm)} mm eksik`]); else alt+=` Kök bölgesinde ${Math.round(t.s.su.eksik_mm)} mm eksik.`;
+    btn=`<button type="button" class="ana-btn" data-suver="${i}">Suladım</button>`;
+  } else {
+    const k=is.h.kalemler, ad=k.map(x=>`${x.ad} ${sayi(x.kg_da)} kg/da`).join(' + '), ur=new Set(is.ts.map(x=>x.p.urun));
+    baslik = tek?ad: n===1?`${t.ad}: ${ad}`:`${n} ${ur.size===1?URUN[t.p.urun].toLocaleLowerCase('tr')+' tarlası':'tarla'}: ${ad}`;
+    const tank=n===1&&t.s.gubre.bu_hafta.karisim?.tanklar;
+    if(tank?.length) alt=tank.map(x=>`Tank ${x.no}: ${x.dolum_kalemler.map(y=>`${binlik(y.kg)} kg ${y.ad.toLocaleLowerCase('tr')}`).join(' + ')}, ${binlik(x.su_l)} L su`).join('. ')+'.';
+    else if(n===1 && k[0].toplam) alt=k.map(x=>`${binlik(x.toplam)} kg, ${sayi(x.torba)} torba`).join(' + ')+'.';
+    alt+=(alt?' ':'')+(is.h.neden||'').replace(/gübreyi yağıştan önce atın/,'yağıştan önce at');
+    if(n>1){ dokum=is.ts.slice().sort((a,b)=>b.ha-a.ha).map(x=>[x.ad, x.s.gubre.bu_hafta.kalemler.map(y=>`${binlik(y.toplam||0)} kg`).join(' + ')]);
+      if(k.length===1){ const T=is.ts.reduce((a,x)=>a+(x.s.gubre.bu_hafta.kalemler[0].toplam||0),0), B=is.ts.reduce((a,x)=>a+(x.s.gubre.bu_hafta.kalemler[0].torba||0),0); dokum.push(['Toplam', `${binlik(T)} kg, ${binlik(B)} torba`, 'top']) } }
+    btn=`<button type="button" class="ana-btn" data-isver="${i}">${is.damla?'Verdim':'Attım'}</button>${n===1?`<button type="button" data-nasil="${esc(t.id)}">Nasıl yapılır</button>`:''}`;
+  }
+  return `<section class="kart is ${koyu}"><div class="is-ust"><span>${gunYakin(is.gun)}${is.saat?`, ${esc(is.saat)}`:''}</span><small>${is.tur==='gubre'?(is.damla?'damladan':'dronla'):''}</small></div><h2>${esc(baslik)}</h2><p>${esc(alt)}</p>
+    ${dokum?`<ul class="dokum">${dokum.map(([a,b,c])=>`<li class="${c||''}"><span>${esc(a)}</span><b>${esc(b)}</b></li>`).join('')}</ul>`:''}<div class="btns">${btn}</div></section>`;
+}
+function bugunCiz(){
+  const ts = tarlalar(), d=new Date(), ayUzun=d.toLocaleDateString('tr-TR',{day:'numeric',month:'long',weekday:'long'});
+  const ust=`<div class="ust"><span>${ayUzun}</span><button type="button" class="ikon" data-ayar aria-label="Ayarlar"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M4 7h10M18 7h2M4 17h2M10 17h10"/><circle cx="16" cy="7" r="2"/><circle cx="8" cy="17" r="2"/></svg></button></div>`;
   if(!ts.length){
-    $('#panel').innerHTML = `<div class="bos"><h2>Tarlalarını çiz</h2>
+    $('#panel').innerHTML = ust+`<h1>Tarlalarını çiz</h1><div class="kart">
       <p><b>+ Tarla ekle</b>'ye bas, haritada tarlanın köşelerine sırayla dokun. Sonra ürün, ekim tarihi ve sulama tipini gir.</p>
-      <p>Kaydettikten birkaç dakika sonra son 5 ayın uydu görüntüleri, NDVI haritaları ve su durumu burada görünür.</p>
-      ${GH.token?'':'<p>Kaydedebilmek için önce <b>Ayarlar</b>\'dan GitHub anahtarını girmen gerekiyor.</p>'}</div>`;
+      <p>Kaydettikten birkaç dakika sonra son 5 ayın uydu görüntüleri ve su durumu burada görünür.</p>
+      ${GH.token?'':'<p>Kaydedebilmek için önce <b>Ayarlar</b>\'dan GitHub anahtarını girmen gerekiyor.</p>'}<button type="button" class="ana-btn" data-ekle>+ Tarla ekle</button></div>`;
     return;
   }
-  const say={}; ts.forEach(t=>say[t.durum]=(say[t.durum]||0)+1);
-  const top = ts.reduce((a,t)=>a+t.ha,0);
-  $('#panel').innerHTML = `
-    <h2>${ts.length} tarla · ${top.toFixed(0)} ha</h2>
-    <p class="alt" style="margin-bottom:6px">Uydu katmanı</p>${katmanSecici()}
-    ${katmanLejant()}
-    <div class="ozet">${Object.keys(DURUM).filter(d=>say[d]).map(d=>`<span class="cip durum-${DURUM[d][1]}">${say[d]} ${DURUM[d][0].toLowerCase()}</span>`).join('')}${ts.filter(t=>t.s?.saglik?.length).length?`<span class="cip saglik-cip">${ts.filter(t=>t.s?.saglik?.length).length} sağlık uyarısı</span>`:''}</div>
-    ${haftaGubre(ts)}
-    <ul class="liste">${ts.map(t=>`<li><button class="satir durum-${DURUM[t.durum][1]}" data-sec="${esc(t.id)}">
-      <span class="serit"></span><span><b>${esc(t.ad)}</b><small>${esc(altBilgi(t))}</small></span>
-      <span class="sag"><span class="cip durum-${DURUM[t.durum][1]}">${DURUM[t.durum][0]}</span>${t.s?.saglik?.length?'<br><span class="cip saglik-cip">Sağlık uyarısı</span>':''}${t.s?.gubre?.bu_hafta?.karar==='uygula'?`<br><span class="cip gubre-cip">Gübre ${kisa(t.s.gubre.bu_hafta.gun)}</span>`:''}<small>${esc(sagBilgi(t))}</small></span></button></li>`).join('')}</ul>`;
+  const is=S.isler=islerHesapla(ts), say=f=>new Set(is.filter(x=>f(gunFark(bugun(),x.gun))).flatMap(x=>x.ts.map(t=>t.id))).size, a=say(f=>f<=0), b=say(f=>f===1), c=say(f=>f>1);
+  const neAd=new Set(is.filter(x=>gunFark(bugun(),x.gun)<=1).map(x=>x.tur)), ne=neAd.size===1?(neAd.has('su')?'sulama':'gübre'):'iş';
+  const baslik = a&&b?`Bugün ${a}, yarın ${b} tarlada ${ne} var`: a?`Bugün ${a} tarlada ${ne} var`: b?`Bugün iş yok, yarın ${b} tarlada ${ne} var`: c?'Bugün ve yarın iş yok':'Bugün yapılacak iş yok';
+  const uy=ts.filter(t=>t.s?.saglik?.length), bek=ts.filter(t=>t.s?.gubre?.bu_hafta?.karar==='bekle'), kayitli=ts.filter(t=>gubreBekleyen(t)||(['acil','yakin'].includes(t.durum)&&sulamaBekleyen(t)));
+  const hv=(ts.find(t=>t.s?.su?.gunler)?.s.su.gunler||[]).filter(g=>g.t>bugun()).slice(0,7);
+  $('#panel').innerHTML = ust + `<h1>${baslik}</h1>${S.sorun?`<p class="sorun" role="status">${esc(S.sorun)}</p>`:''}
+    ${is.map((x,i)=>isKarti(x,i)).join('')}
+    ${kayitli.length?`<p class="dipnot" style="margin:0 4px 12px">${kayitli.map(t=>esc(t.ad)).join(', ')}: kaydın alındı, hesap birkaç dakikada yenilenir.</p>`:''}
+    ${uy.length?`<section class="kart"><h2 class="bolum-ad" style="margin:0 0 4px!important">Uyarılar</h2><ul class="gliste">${uy.map(t=>`<li><button type="button" class="baglanti" data-sec="${esc(t.id)}">${esc(t.ad)}</button>: ${t.s.saglik.map(esc).join(' ')}</li>`).join('')}</ul></section>`:''}
+    ${bek.length?`<section class="kart"><h2 class="bolum-ad" style="margin:0 0 4px!important">Gübre için bekle</h2><ul class="gliste">${bek.map(t=>`<li><button type="button" class="baglanti" data-sec="${esc(t.id)}">${esc(t.ad)}</button>: ${esc(t.s.gubre.bu_hafta.neden)}</li>`).join('')}</ul></section>`:''}
+    ${hv.length?`<h2 class="bolum-ad">Hava</h2><div class="havalar">${hv.map(g=>`<div><span>${gunAdi(g.t).slice(0,3)==='Paz'&&gunAdi(g.t)!=='Pazar'?'Pzt':gunAdi(g.t)==='Cumartesi'?'Cmt':gunAdi(g.t).slice(0,3)}</span><b>${g.tmax!=null?Math.round(g.tmax)+'°':''}</b><i>${g.p>=0.5?Math.round(g.p)+' mm':''}</i></div>`).join('')}</div>`:''}
+    <h2 class="bolum-ad">Tarlalar<button type="button" data-ekle>+ Tarla ekle</button></h2>
+    <ul class="tlist">${ts.map(t=>{ const du=durumKisa(t); return `<li><button type="button" data-sec="${esc(t.id)}"><img class="kucuk" data-kucuk="${esc(t.id)}" alt="" style="visibility:hidden"><span class="ad"><b>${esc(t.ad)}</b><small>${esc(altKisa(t))}</small></span><span class="du ${du.sinif}">${esc(du.yazi)}</span></button></li>` }).join('')}</ul>
+    <p class="dipnot">${esc(S.meta||'')}</p>`;
+}
+function altKisa(t){
+  const da=`${Math.round(t.ha*10)} dekar`; return bosMu(t)||t.s?.su?.gun==null ? [URUN[t.p.urun], SULAMA[t.p.sulama], da].filter(Boolean).join(', ') : `${URUN[t.p.urun]}, ${t.s.su.gun}. gün, ${da}`;
+}
+function karneler(){
+  const hep=(S.veri?.alanlar||[]).flatMap(a=>(a.karneler||[]).map(k=>({...k, ad:a.ad})));
+  const don=[...new Set(hep.sort((a,b)=>b.ekim.localeCompare(a.ekim)).map(k=>k.donem))];
+  const blok=d=>{ const l=hep.filter(k=>k.donem===d), g=[...new Set(l.map(k=>k.urun+'|'+k.amac))];
+    return `<h2 class="bolum-ad">${esc(l[0].donem_ad)}${l.every(k=>k.bitti)?'':'<span style="font-weight:400;font-size:14px;color:var(--soluk)">sezon sürüyor</span>'}</h2>${g.map(x=>{ const y=l.filter(k=>k.urun+'|'+k.amac===x); return `<section class="kart"><b>${esc(URUN[y[0].urun]||y[0].urun)} (${y[0].amac==='dane'?'dane':'silaj'})</b>${karneTablo(y)}</section>` }).join('')}` };
+  $('#panel').innerHTML = `<h1 style="margin-top:12px">Sezon karnesi</h1>${don.length?blok(don[0])+(don.length>1?`<details><summary>Önceki sezonlar</summary>${don.slice(1).map(blok).join('')}</details>`:''):'<p class="alt">Ürün ve ekim tarihi girilen tarlalar için oluşur.</p>'}
+    <p class="dipnot">Tarla adına dokununca o tarlanın karnesi, hasatları ve geçmiş yılları açılır. Verim, hasat kaydedince gelir.</p>`;
+}
+function karneTablo(es, bu){
+  const v=(x,b=1)=>x==null?'–':sayi(+(+x).toFixed(b));
+  es=es.slice().sort((a,b)=>(b.verim||0)-(a.verim||0) || (b.gelisim?.ort||0)-(a.gelisim?.ort||0));
+  return `<div class="karne-t"><table><thead><tr><th>Tarla</th><th>ton/da</th><th>Yeşillik</th><th>Su mm</th><th>N kg/da</th></tr></thead><tbody>${es.map(x=>
+      `<tr${x.alan===bu?' class="bu"':''}><td><button type="button" class="baglanti" data-karneac="${esc(x.alan)}">${esc(x.ad)}</button></td><td>${v(x.verim,2)}</td><td>${v(x.gelisim?.ort,2)}</td><td>${x.su?x.su.yagis+x.su.sulama:'–'}</td><td>${v(x.gubre.N)}</td></tr>`).join('')}</tbody></table></div>`;
 }
 function katmanSecici(){
-  return `<span class="seg" role="group" aria-label="Uydu katmanı">${[['ndvi','NDVI'],['ndre','Klorofil'],['ndmi','Nem'],['isil','Isıl'],['fark','Değişim'],['yok','Kapalı']].map(([k,a])=>`<button type="button" data-katman="${k}" aria-pressed="${S.katman===k}">${a}</button>`).join('')}</span>`;
+  return `<span class="seg" role="group" aria-label="Uydu katmanı">${[['ndvi','Yeşillik'],['ndre','Klorofil'],['ndmi','Yaprak nemi'],['isil','Isıl'],['fark','Değişim'],['yok','Kapalı']].map(([k,a])=>`<button type="button" data-katman="${k}" aria-pressed="${S.katman===k}">${a}</button>`).join('')}</span>`;
 }
-function katmanLejant(){
+function katmanLejant(kisaca){
   if(S.katman==='yok') return '';
   const r = {ndvi:NDVI_R, ndmi:NDMI_R, ndre:NDRE_R, fark:FARK_R, isil:TVDI_R}[S.katman], a=r[0][0], b=r.at(-1)[0];
   const g = r.map(([v,c])=>`${c} ${((v-a)/(b-a)*100).toFixed(0)}%`).join(',');
-  const [sol, sag] = {ndvi:['Zayıf / çıplak','Yoğun yeşil'], ndmi:['Kuru','Nemli'], ndre:['Sarı / düşük','Koyu yeşil / yüksek'], fark:['Geriledi','Gelişti'], isil:['Serin (sulu)','Sıcak (susuz)']}[S.katman];
+  const [sol, sag] = {ndvi:['Çıplak toprak','Yoğun yeşil'], ndmi:['Kuru','Nemli'], ndre:['Sarı / düşük','Koyu yeşil / yüksek'], fark:['Geriledi','Gelişti'], isil:['Serin (sulu)','Sıcak (susuz)']}[S.katman];
   const kare = c => `<span style="display:inline-block;width:14px;height:10px;background:${c};border-radius:3px"></span>`;
-  return `<div class="lejant"><span>${sol}</span><i style="background:linear-gradient(90deg,${g})"></i><span>${sag}</span></div>`
+  const serit=`<div class="lejant"><span>${sol}</span><i style="background:linear-gradient(90deg,${g})"></i><span>${sag}</span></div>`;
+  if(kisaca) return serit;
+  return serit
     + (S.katman==='fark' ? '<div class="lejant"><span>Önceki bulutsuz görüntüden bu yana, tarlanın geneline göre değişim. Kırmızı lekeler yerinde bakılacak yerlerdir.</span></div>' : '')
     + (S.katman==='isil' ? '<div class="lejant"><span>Landsat yaprak sıcaklığından su stresi (TVDI, 30 m). 0,6 üstü (turuncu-kırmızı) su stresi demektir. Yeşillik azken ve kışın güvenilmez.</span></div>' : '')
     + (S.katman==='ndre' ? '<div class="lejant"><span>Yaprak klorofili (NDRE, 20 m çözünürlük). Bitki büyüdükçe artar; aynı dönemde tarlanın bir yerinde daha sarı kalan kısımlar azot eksikliği ya da hastalık işareti olabilir.</span></div>' : '')
@@ -419,71 +665,60 @@ function detay(){
   if(!S.tarih && g) S.tarih=g.t;
   let kutu='';
   if(t.durum==='yeni') kutu='Kaydedildi; ilk hesaplama birkaç dakika sürer.';
-  else if(su.eksik_mm!=null) kutu=`Toprak suyu %${su.doluluk} dolu · kök bölgesinde ${Math.round(su.eksik_mm)} mm eksik` + (su.gun_kaldi>0?` · ${su.gun_kaldi} gün içinde sulama`:'');
+  else if(su.eksik_mm!=null) kutu=`Toprak suyu %${su.doluluk} dolu, kök bölgesinde ${Math.round(su.eksik_mm)} mm eksik.` + (su.gun_kaldi>0?` ${su.gun_kaldi} gün içinde sulama.`:'');
   else if(t.durum==='eksik') kutu='Ürün ve ekim tarihini girince su takibi başlar.';
   else if(t.durum==='sezon_disi') kutu='Bu tarla şu an ekili değil ya da hasat edildi.';
   const sul=[...S.sulamalar.map((x,i)=>({...x, i})), ...S.tg.map(x=>({...x, tg:true}))].filter(x=>x.alan===t.id).sort((a,b)=>b.t.localeCompare(a.t));
-  $('#panel').innerHTML = `
-    <button class="geri" data-geri>← Tüm tarlalar</button>
-    <h2>${esc(t.ad)}</h2>
-    <p class="alt">${esc([altBilgi(t), TOPRAK[t.p.toprak] + (t.p.su_tutma?` (${t.p.su_tutma} mm/m${t.p.toprak_not?', analiz':''})`:''), t.p.ekim?`ekim ${uzun(t.p.ekim)}`:'', su.gun!=null?`${su.gun}. gün, ${EVRE[su.evre]||''}`:''].filter(Boolean).join(' · '))}</p>
-    <div class="kutu durum-${d[1]}"><b>${d[0]}</b>${esc(kutu)}</div>
-    ${susuzlukKutusu(s?.susuzluk)}
-    ${s?.saglik?.length?`<div class="kutu saglik"><b>Bitki sağlığı: ${s.saglik.length} uyarı</b><ul>${s.saglik.map(y=>`<li>${esc(y)}</li>`).join('')}</ul></div>`:''}
-    <ul class="yorum">${(s?.yorum||[]).map(y=>`<li>${esc(y)}</li>`).join('')}</ul>
-
-    <h3>Gübre</h3>
-    ${gubreBolumu(t)}
-
-    <h3>Uydu görüntüsü</h3>
-    ${katmanSecici()}
-    <div class="tarihler" role="group" aria-label="Görüntü tarihi">${resimli.length?resimli.map(o=>o.sinir
-      ?`<button type="button" data-tarih="${o.t}" aria-pressed="${S.tarih===o.t}" ${KATMAN_VAR(o, S.katman==='yok'?'ndvi':S.katman)?'':'disabled'}>${kisa(o.t)} · ${(KATMAN_DEGER(o, S.katman) ?? o.ndvi ?? 0).toFixed(2)}</button>`
-      :`<button type="button" disabled title="Tarlanın %${Math.round(o.temiz*100)}'i açık">${kisa(o.t)} · ${o.temiz<0.7?'bulut':'veri yok'}</button>`).join(''):'<span class="alt">Henüz görüntü yok.</span>'}</div>
-    ${katmanLejant()}
-
-    <h3>Bitki gelişimi</h3>
-    <svg class="gr" id="g1" height="210" role="img" aria-label="NDVI ve NDMI zaman grafiği"></svg>
-    <div class="isaret"><span style="--r:#1a9850">NDVI (yeşillik)</span><span style="--r:var(--mavi)">NDMI (yaprak nemi)</span><span style="--r:#8e44ad">NDRE (klorofil)</span><span style="--r:#9aa39d">Bulutlu geçiş</span><span class="eskenar">Landsat (Sentinel bulutluyken)</span></div>
-
-    <h3>Yaprak sıcaklığı (Landsat ve ECOSTRESS)</h3>
-    <svg class="gr" id="g3" height="170" role="img" aria-label="Landsat ısıl stres indeksi grafiği"></svg>
-    <div class="isaret"><span style="--r:#d6604d">Landsat TVDI (0 serin, 1 kuru)</span><span style="--r:#d7301f">0,6 stres sınırı</span><span style="--r:#9aa39d">Bulutlu / ölçülemedi</span></div>
-    ${ecoBolumu(t)}
-
-    <h3>Toprak suyu</h3>
-    ${su.gunler?`<svg class="gr" id="g2" height="230" role="img" aria-label="Topraktaki kullanılabilir su grafiği"></svg>
-    <div class="isaret"><span style="--r:#2f9e57">Kullanılabilir su</span><span style="--r:#d7301f">Sulama sınırı</span><span style="--r:#4f8fd0">Yağış</span><span style="--r:#1fa3a3">Sulama</span></div>
-    <p class="alt">Son 7 gün: ${su.et_7} mm tüketim, ${su.yagis_7} mm yağış${su.gunler.some(d=>d.pu!=null)?' (geçmiş günlerde hava modeli ile NASA uydu yağışının ortalaması)':''}. Kesik çizgi hava tahminine göre önümüzdeki 7 gün. Bitki katsayısı ${su.kc} (${su.kc_k==='uydu'?'uydudan':'ürün tablosundan'}).</p>`
-    :'<p class="alt">Ürün, ekim tarihi ve sezon bilgisi olunca hesaplanır.</p>'}
-
-    <h3>Geçmiş yıllar</h3>
-    ${gecmisBolumu(t)}
-
-    <h3>Sezon karnesi</h3>
-    ${karneBolumu(t)}
-
-    <h3>Hasatlar</h3>
-    ${hasatBolumu(t)}
-
-    <h3>Sulamalar</h3>
-    <ul class="sulist">${sul.length?sul.slice(0,12).map(x=>`<li><span>${uzun(x.t)} <small>${x.mm?x.mm+' mm':'varsayılan'}${x.tg?' · Telegram':''}</small></span>${x.tg?'':`<button type="button" data-sulsil="${x.i}" aria-label="Kaydı sil">Sil</button>`}</li>`).join(''):'<li><small>Bu tarla için kayıt yok. Su hesabının doğru olması için her sulamayı kaydet.</small></li>'}</ul>
-    <button class="ana-btn" data-sulekle>+ Sulama kaydet</button>
-
-    <div class="islemler"><button data-bilgi>Bilgileri düzenle</button><button data-sinir>Sınırı düzenle</button><button class="tehlike" data-sil>Tarlayı sil</button></div>`;
-  grafikIndeks(t); grafikIsil(t); grafikGecmis(t); if(su.gunler) grafikSu(su);
+  const BOLUM = {
+    ozet(){
+      const is=S.isler=islerHesapla([t]), k=s?.gecmis_kars, son=temizler(t).at(-1), sg=s?.saglik||[];
+      const gel = !son?'Henüz görüntü yok': bosMu(t)?(t.p.bos?'Boş, yeşillik yabancı ot':'Ekim bilgisi girilmemiş'): k?.ort!=null&&k.n>=2&&su.gun>=21 ? (k.deger-k.ort>0.04?'Geçmiş yıllardan önde':k.deger-k.ort<-0.04?'Geçmiş yıllardan geride':'Geçmiş yıllar gibi') : 'Bitki yeni çıkıyor';
+      return `${is.map((x,i)=>isKarti(x,i,true)).join('')}
+        ${gubreBekleyen(t)?'<p class="dipnot" style="margin:0 4px 12px">Gübre kaydın alındı, hesap birkaç dakikada yenilenir.</p>':''}
+        <div class="kart uc"><button type="button" data-tab="su"><span>Su</span><span>${su.doluluk!=null?({acil:'Sulama zamanı',yakin:`${su.gun_kaldi} gün içinde sulama`,izle:`${su.gun_kaldi} gün içinde sulama`,iyi:'Yeterli, sulama gerekmiyor'}[t.durum]||''):esc(d[0])}</span><b style="color:var(--su)">${su.doluluk!=null?'%'+su.doluluk:''}</b></button>
+          <button type="button" data-tab="uydu"><span>Gelişim</span><span>${gel}</span><b style="color:var(--yesil)">${son?sayi(son.ndvi.toFixed(2)):''}</b></button>
+          <button type="button" data-tab="ozet"><span>Sağlık</span><span>${sg.length?`${sg.length} uyarı var`:'Uyarı yok'}</span>${sg.length?'':'<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="var(--yesil)" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg>'}</button></div>
+        ${sg.length?`<div class="kutu saglik" style="margin:0 0 12px"><b>Bitki sağlığı</b><ul>${sg.map(y=>`<li>${esc(y)}</li>`).join('')}</ul></div>`:''}
+        ${k?.egriler?.length&&!bosMu(t)?`<div class="kart"><h3>Bu yıl ve geçmiş yıllar</h3>${gecmisGrafik(true)}</div>`:''}
+        <details class="kart" style="padding-block:4px"><summary>Ayrıntılı yorum</summary><ul class="yorum" style="margin:0 0 12px">${(s?.yorum||[]).map(y=>`<li>${esc(y)}</li>`).join('')}</ul></details>
+        <div class="islemler" style="margin-top:16px"><button data-bilgi>Bilgileri düzenle</button><button data-sinir>Sınırı düzenle</button><button class="tehlike" data-sil>Tarlayı sil</button></div>`;
+    },
+    su:()=>`<div class="kutu durum-${d[1]}"><b>${d[0]}</b>${esc(kutu)}</div>
+      <div class="kart" style="margin-top:12px"><h3>Topraktaki su</h3>
+      ${su.gunler?`<svg class="gr" id="g2" height="230" role="img" aria-label="Topraktaki kullanılabilir su grafiği"></svg>
+      <div class="isaret"><span style="--r:#2f9e57">Kullanılabilir su</span><span style="--r:#d7301f">Sulama sınırı</span><span style="--r:#4f8fd0">Yağış</span><span style="--r:#1fa3a3">Sulama</span></div>
+      <p class="alt">Son 7 gün: ${sayi(su.et_7)} mm tüketim, ${sayi(su.yagis_7)} mm yağış${su.gunler.some(d=>d.pu!=null)?' (geçmiş günlerde hava modeli ile NASA uydu yağışının ortalaması)':''}. Kesik çizgi hava tahminine göre önümüzdeki 7 gün. Bitki katsayısı ${sayi(su.kc)} (${su.kc_k==='uydu'?'uydudan':'ürün tablosundan'}).</p>`
+      :'<p class="alt">Ürün, ekim tarihi ve sezon bilgisi olunca hesaplanır.</p>'}</div>
+      <div class="kart"><h3>Sulamalar</h3>
+      <ul class="sulist">${sul.length?sul.slice(0,12).map(x=>`<li><span>${uzun(x.t)} <small>${x.mm?x.mm+' mm':'varsayılan'}${x.tg?' · Telegram':''}</small></span>${x.tg?'':`<button type="button" data-sulsil="${x.i}" aria-label="Kaydı sil">Sil</button>`}</li>`).join(''):'<li><small>Bu tarla için kayıt yok. Su hesabının doğru olması için her sulamayı kaydet.</small></li>'}</ul>
+      <button class="ana-btn" data-sulekle>+ Sulama kaydet</button></div>
+      ${susuzlukKutusu(s?.susuzluk)}
+      <details class="kart" style="padding-block:4px"><summary>Yaprak sıcaklığı (Landsat ve ECOSTRESS)</summary>
+      <svg class="gr" id="g3" height="170" role="img" aria-label="Landsat ısıl stres indeksi grafiği"></svg>
+      <div class="isaret"><span style="--r:#d6604d">Landsat TVDI (0 serin, 1 kuru)</span><span style="--r:#d7301f">0,6 stres sınırı</span><span style="--r:#9aa39d">Bulutlu / ölçülemedi</span></div>
+      ${ecoBolumu(t)}</details>`,
+    gubre:()=>gubreBolumu(t),
+    uydu:()=>`<div class="kart"><h3>Uydu görüntüsü</h3>${katmanSecici()}
+      <div class="tarihler" role="group" aria-label="Görüntü tarihi">${resimli.length?resimli.map(o=>o.sinir
+        ?`<button type="button" data-tarih="${o.t}" aria-pressed="${S.tarih===o.t}" ${KATMAN_VAR(o, S.katman==='yok'?'ndvi':S.katman)?'':'disabled'}>${kisa(o.t)} · ${sayi((KATMAN_DEGER(o, S.katman) ?? o.ndvi ?? 0).toFixed(2))}</button>`
+        :`<button type="button" disabled title="Tarlanın %${Math.round(o.temiz*100)}'i açık">${kisa(o.t)} · ${o.temiz<0.7?'bulut':'veri yok'}</button>`).join(''):'<span class="alt">Henüz görüntü yok.</span>'}</div>
+      <p class="alt" style="margin:4px 0">Seçtiğin tarih haritada görünür.</p>${katmanLejant()}</div>
+      <div class="kart"><h3>Bitki gelişimi</h3>
+      <svg class="gr" id="g1" height="210" role="img" aria-label="NDVI ve NDMI zaman grafiği"></svg>
+      <div class="isaret"><span style="--r:#1a9850">Yeşillik (NDVI)</span><span style="--r:var(--mavi)">Yaprak nemi (NDMI)</span><span style="--r:#8e44ad">Klorofil (NDRE)</span><span style="--r:#9aa39d">Bulutlu geçiş</span><span class="eskenar">Landsat (Sentinel bulutluyken)</span></div></div>`,
+    gecmis:()=>`<div class="kart"><h3>Sezon karnesi</h3>${karneBolumu(t)}</div><div class="kart"><h3>Hasatlar</h3>${hasatBolumu(t)}</div><div class="kart"><h3>Geçmiş yıllar</h3>${gecmisBolumu(t)}</div>`
+  };
+  if(!BOLUM[S.tab]) S.tab='ozet';
+  $('#panel').innerHTML = `<h2 style="margin-top:4px">${esc(t.ad)}</h2>
+    <p class="alt" style="margin:5px 0 4px">${esc([t.p.urun?`${URUN[t.p.urun]} (${(AMAC[t.p.amac]||AMAC[t.p.urun==='arpa'?'dane':'silaj']).toLocaleLowerCase('tr')})`:'Boş', su.gun!=null?`${su.gun}. gün, ${EVRE[su.evre]||''}`:'', `${Math.round(t.ha*10)} dekar`, SULAMA[t.p.sulama], TOPRAK[t.p.toprak]].filter(Boolean).join(' · '))}</p>
+    <div class="sekmeler"><div role="tablist" aria-label="Bölümler">${[['ozet','Özet'],['su','Su'],['gubre','Gübre'],['uydu','Uydu'],['gecmis','Geçmiş']].map(([k,a])=>`<button type="button" role="tab" aria-selected="${S.tab===k}" data-tab="${k}">${a}</button>`).join('')}</div></div>
+    ${BOLUM[S.tab]()}`;
+  grafikIndeks(t); grafikIsil(t); grafikGecmis(t, S.tab==='ozet'); if(su.gunler) grafikSu(su);
+  $('#panel').querySelectorAll('details').forEach(x=>x.addEventListener('toggle', ()=>grafikIsil(t)));
 }
 
 // ---------- gübre ----------
 function kalemMetni(k){ return `${esc(k.ad)} <b>${sayi(k.kg_da)} kg/da</b>` + (k.toplam?` <small>(tarlaya ≈${sayi(k.toplam)} kg · ${sayi(k.torba)} torba)</small>`:'') }
-function haftaGubre(ts){
-  const u=ts.filter(t=>t.s?.gubre?.bu_hafta?.karar==='uygula').sort((a,b)=>a.s.gubre.bu_hafta.gun.localeCompare(b.s.gubre.bu_hafta.gun));
-  const b=ts.filter(t=>t.s?.gubre?.bu_hafta?.karar==='bekle');
-  if(!u.length && !b.length) return '';
-  return `<div class="kutu gubre-kutu" style="margin-bottom:14px"><b>Bu hafta gübre</b><ul class="gliste">${u.map(t=>{const h=t.s.gubre.bu_hafta;
-    return `<li><button type="button" class="baglanti" data-sec="${esc(t.id)}">${esc(t.ad)}</button> · <b>${gunAdi(h.gun)} ${kisa(h.gun)}</b>: ${h.kalemler.map(kalemMetni).join(', ')}</li>`}).join('')}
-    ${b.map(t=>`<li><button type="button" class="baglanti" data-sec="${esc(t.id)}">${esc(t.ad)}</button> · bekle: ${esc(t.s.gubre.bu_hafta.neden)}</li>`).join('')}</ul></div>`;
-}
 const ADIM_DURUM = {yapildi:['#2f9e57','Verildi'], kismen:['#ee7d1a','Kısmen verildi'], simdi:['#1f6fb2','Şimdi'], sonra:['#8a948e','Sırada'], kacti:['#d7301f','Kaçırıldı'], beklemede:['#8a948e','Su analizi bekliyor']};
 function gubreKayitlari(t){
   return [...S.gubreler.map((x,i)=>({...x, i})), ...S.tgGubre.map(x=>({...x, tg:true}))].filter(x=>x.alan===t.id).sort((a,b)=>b.t.localeCompare(a.t));
@@ -548,8 +783,7 @@ function karneBolumu(t){
 }
 function karneKutu(k){
   const v=(x,b=1)=>x==null?'–':sayi(+(+x).toFixed(b));
-  const es=(S.veri?.alanlar||[]).flatMap(a=>(a.karneler||[]).map(x=>({...x, ad:a.ad}))).filter(x=>x.donem===k.donem && x.urun===k.urun && x.amac===k.amac)
-    .sort((a,b)=>(b.verim||0)-(a.verim||0) || (b.gelisim?.ort||0)-(a.gelisim?.ort||0));
+  const es=(S.veri?.alanlar||[]).flatMap(a=>(a.karneler||[]).map(x=>({...x, ad:a.ad}))).filter(x=>x.donem===k.donem && x.urun===k.urun && x.amac===k.amac);
   const sat=(ad,d)=>`<li><span>${ad}</span><b>${d}</b></li>`;
   return `<div class="karne"><p><b>${esc(k.donem_ad)} · ${esc(URUN[k.urun]||k.urun)} (${k.amac==='dane'?'dane':'silaj'})</b> ${k.bitti?'':'<small>ara karne, sezon sürüyor</small>'}<br>
     <small>Ekim ${uzun(k.ekim)}${k.hasat?` · hasat ${uzun(k.hasat)}`:''} · ${k.gun} gün</small></p>
@@ -561,8 +795,7 @@ function karneKutu(k){
       ${sat('Verilen saf N-P-K', `${v(k.gubre.N)}-${v(k.gubre.P)}-${v(k.gubre.K)} kg/da${k.gubre.plan_N?` <small>(azot önerisi ${v(k.gubre.plan_N)})</small>`:''}`)}
     </ul>
     ${k.yorum?.length?`<ul class="gliste">${k.yorum.map(x=>`<li>${esc(x)}</li>`).join('')}</ul>`:''}
-    ${es.length>1?`<div class="karne-t"><table><thead><tr><th>Tarla</th><th>ton/da</th><th>NDVI</th><th>Su mm</th><th>N kg/da</th></tr></thead><tbody>${es.map(x=>
-      `<tr${x.alan===k.alan?' class="bu"':''}><td>${esc(x.ad)}</td><td>${v(x.verim,2)}</td><td>${v(x.gelisim?.ort,2)}</td><td>${x.su?x.su.yagis+x.su.sulama:'–'}</td><td>${v(x.gubre.N)}</td></tr>`).join('')}</tbody></table></div>`:''}
+    ${es.length>1?karneTablo(es, k.alan):''}
   </div>`;
 }
 function hasatBolumu(t){
@@ -610,6 +843,31 @@ function gubreFormu(t, tamam){
     if(yeni.some(x=>!(x.kg>0))){ bildir('Miktarı gir.'); return false }
     S.gubreler = await GH.degistir('docs/veri/gubreler.json', a=>[...(Array.isArray(a)?a:[]), ...yeni], `${t.ad}: gübre ${tarih}`);
     ciz(); bildir('Gübre kaydedildi. Öneri birkaç dakika içinde yenilenir.');
+  });
+}
+
+function kaydetSec(){ // alttaki Kaydet düğmesi: önce tarla, sonra ne kaydedileceği
+  if(!yetki()) return;
+  const ts=sira().hepsi; if(!ts.length) return bildir('Önce tarla ekle.');
+  pencere(`<h2>Ne kaydedeceksin?</h2><label>Tarla<select name="alan">${ts.map(t=>`<option value="${esc(t.id)}" ${t.id===S.secili?'selected':''}>${esc(t.ad)}</option>`).join('')}</select></label>
+    <button type="button" class="ana-btn" data-k="gubre">Gübre</button><button type="button" class="ana-btn" data-k="su">Sulama</button><button type="button" class="ana-btn" data-k="hasat">Hasat</button>
+    <div class="btns"><button value="iptal" formnovalidate>Vazgeç</button></div>`, async()=>{});
+  for(const b of document.querySelectorAll('#pencereForm [data-k]')) b.onclick=()=>{ const t=ts.find(x=>x.id===$('#pencereForm').alan.value); $('#pencere').close(); ({gubre:x=>gubreFormu(x,false), su:sulamaFormu, hasat:hasatFormu})[b.dataset.k](t) };
+}
+function topluFormu(is){ // aynı işi birden çok tarlaya tek seferde kaydet
+  const su=is.tur==='su';
+  if(is.ts.length===1) return su ? sulamaFormu(is.ts[0]) : gubreFormu(is.ts[0], true);
+  pencere(`<h2>${su?'Sulama kaydet':is.damla?'Gübre verildi':'Gübre atıldı'}</h2><p>${su?'Suladığın tarlaları işaretle.':esc(is.h.kalemler.map(k=>`${k.ad} ${sayi(k.kg_da)} kg/da`).join(', '))+'. Atmadığın tarlanın işaretini kaldır.'}</p>
+    ${is.ts.map(t=>`<label class="satir-kutu"><input type="checkbox" name="alan" value="${esc(t.id)}" ${su?'':'checked'}> ${esc(t.ad)}</label>`).join('')}
+    <label>Tarih<input type="date" name="t" required value="${bugun()}" max="${bugun()}"></label>
+    ${su?'<label>Net su miktarı, mm (bilmiyorsan boş bırak)<input type="number" name="mm" min="1" max="300" step="1" inputmode="numeric"></label>':''}
+    <div class="btns"><button value="iptal" formnovalidate>Vazgeç</button><button class="ana-btn" value="tamam">Kaydet</button></div>`,
+  async fd=>{
+    const tarih=fd.get('t'), sec=is.ts.filter(t=>fd.getAll('alan').includes(t.id)); if(!sec.length){ bildir('En az bir tarla işaretle.'); return false }
+    const adlar=sec.map(t=>t.ad).join(', ');
+    if(su) S.sulamalar = await GH.degistir('docs/veri/sulamalar.json', a=>[...(Array.isArray(a)?a:[]), ...sec.map(t=>({alan:t.id, t:tarih, mm:fd.get('mm')?Number(fd.get('mm')):null}))], `${adlar}: sulama ${tarih}`);
+    else S.gubreler = await GH.degistir('docs/veri/gubreler.json', a=>[...(Array.isArray(a)?a:[]), ...sec.flatMap(t=>t.s.gubre.bu_hafta.kalemler.map(k=>({alan:t.id, t:tarih, urun:k.urun, kg:k.kg_da})))], `${adlar}: gübre ${tarih}`);
+    ciz(); bildir(`${sec.length} tarla kaydedildi. Hesap birkaç dakika içinde yenilenir.`);
   });
 }
 
@@ -674,31 +932,33 @@ function gecmisBolumu(t){
   if(gd){ const top=gd.son_yil-gd.ilk_yil+1, bitti=gd.yillar.length;
     durum = bitti<top ? `<p class="alt">Geçmiş yıllar işleniyor: ${gd.ilk_yil}–${gd.son_yil} arası ${top} yılın ${bitti} tanesi tamam. Birkaç çalışmada tamamlanır.</p>` : `<p class="alt">${gd.ilk_yil}–${gd.son_yil} arası Sentinel-2 arşivi işlendi; ${sz.length} sezon bulundu.</p>`; }
   const ozet = k?.n ? `<p>${esc((s.yorum||[]).find(y=>y.startsWith('Ekimden sonraki'))||'')}</p>` : '';
-  const grafik = k?.egriler?.length ? `<svg class="gr" id="g4" height="220" role="img" aria-label="Bu yıl ile geçmiş sezonların ekimden sonraki NDVI eğrileri"></svg>
-    <div class="isaret"><span style="--r:#1a9850">Bu yıl</span><span style="--r:#9aa39d">Geçmiş sezonlar (aynı ürün)</span><span style="--r:#555">Geçmiş ortalaması</span></div>` : (t.p.urun&&t.p.ekim ? '' : '<p class="alt">Karşılaştırma için bu sezonun ürününü ve ekim tarihini gir.</p>');
-  const tablo = sz.length ? `<div class="scroll"><table class="sezon"><thead><tr><th>Sezon</th><th>Tespit</th><th>Ekim</th><th></th></tr></thead><tbody>${sz.slice().reverse().map(x=>`<tr class="${x.urun==='yok'?'iptal':''}">
-      <td>${esc(x.zirve.slice(0,4))} ${AY[+x.zirve.slice(5,7)-1]}</td>
-      <td>${x.urun?`<b>${esc(SEZ_URUN[x.urun])}</b>`:esc(TUR[x.tur])}<small>çıkış ${uzun(x.cikis).slice(0,5)} · en yüksek NDVI ${x.zirve_ndvi.toFixed(2)}${x.guven==='düşük'?' · az görüntü':''}</small></td>
-      <td>${x.ekim?`<b>${uzun(x.ekim)}</b>`:`~${uzun(x.tahmini_ekim)}`}</td>
-      <td><button type="button" data-sezon="${esc(x.id)}">Düzenle</button></td></tr>`).join('')}</tbody></table></div>
-      <p class="alt">Kalın yazılanlar senin girdiğin bilgiler. "~" işaretli ekim tarihleri çıkış gününden tahmin edildi (çıkıştan 18 gün önce, mısırda 20; senin verdiğin gerçek tarihlerden ölçüldü). Bildiğin tarihleri girersen karşılaştırma daha doğru olur.</p>` : '';
+  const grafik = k?.egriler?.length ? gecmisGrafik() : (t.p.urun&&t.p.ekim ? '' : '<p class="alt">Karşılaştırma için bu sezonun ürününü ve ekim tarihini gir.</p>');
+  const satir = x=>`<li class="${x.urun==='yok'?'iptal':''}"><span><b>${x.urun?esc(SEZ_URUN[x.urun]):esc(TUR[x.tur])}, ${AY[+x.zirve.slice(5,7)-1]} ${esc(x.zirve.slice(0,4))}</b>
+      <small>Ekim ${x.ekim?uzun(x.ekim):`~${uzun(x.tahmini_ekim)}`} · en yüksek NDVI ${sayi(x.zirve_ndvi.toFixed(2))}${x.guven==='düşük'?' · az görüntü':''}</small></span><button type="button" data-sezon="${esc(x.id)}">Düzenle</button></li>`;
+  const ters = sz.slice().reverse();
+  const tablo = sz.length ? `<ul class="sulist sezonlar">${ters.slice(0,4).map(satir).join('')}</ul>${ters.length>4?`<details><summary>Daha eski ${ters.length-4} sezon</summary><ul class="sulist sezonlar">${ters.slice(4).map(satir).join('')}</ul></details>`:''}
+      <p class="alt">Ay ve yıl, bitkinin en yeşil olduğu zamandır. "~" işaretli ekim tarihleri çıkış gününden tahmin edildi (çıkıştan 18 gün önce, mısırda 20; senin verdiğin gerçek tarihlerden ölçüldü). Bildiğin tarihleri girersen karşılaştırma daha doğru olur.</p>` : '';
   return durum + ozet + grafik + tablo;
 }
-function grafikGecmis(t){
+function gecmisGrafik(kisaca){
+  return `<svg class="gr" id="g4" height="${kisaca?180:220}" role="img" aria-label="Bu yıl ile geçmiş sezonların ekimden sonraki yeşillik eğrileri"></svg>
+    <div class="isaret"><span style="--r:#1a9850">Bu yıl</span><span style="--r:#7c887f">Geçmiş ortalaması</span><span style="--r:#c9d5c6">Geçmiş yılların aralığı</span></div>`;
+}
+function grafikGecmis(t, kisaca){
   const el=$('#g4'); if(!el) return;
-  const k=t.s.gecmis_kars, W=el.clientWidth||400, H=220, ml=34, mr=8, mt=8, mb=22;
+  const k=t.s.gecmis_kars, W=el.clientWidth||400, H=kisaca?180:220, ml=34, mr=8, mt=8, mb=22;
   const tum=[...k.egriler.flatMap(e=>e.nokta), ...k.bu_yil];
-  const gmax=Math.max(60, ...tum.map(p=>p[0]));
+  const gmax=kisaca ? Math.max(60, Math.ceil(((k.bu_yil.at(-1)?.[0]||0)+30)/30)*30) : Math.max(60, ...tum.map(p=>p[0]));
   const X=g=>ml+g/gmax*(W-ml-mr), Y=v=>mt+(1-v)*(H-mt-mb);
   let s='';
   for(const v of [0,0.2,0.4,0.6,0.8,1]) s+=`<line x1="${ml}" x2="${W-mr}" y1="${Y(v)}" y2="${Y(v)}" stroke="currentColor" opacity="${v?0.08:0.25}"/><text x="2" y="${Y(v)+4}">${v.toFixed(1)}</text>`;
   const adim = gmax>150 ? 60 : 30;
-  for(let g=0; g<=gmax; g+=adim) s+=`<text x="${X(g)-4}" y="${H-6}">${g}</text>`;
-  s+=`<text x="${W-mr-112}" y="${mt+12}">ekimden sonraki gün →</text>`;
+  for(let g=0; g<=gmax; g+=adim) s+=`<text x="${g?Math.min(X(g),W-12):X(g)}" y="${H-6}" text-anchor="middle">${g}</text>`;
+  s+=`<text x="${W-mr}" y="${mt+12}" text-anchor="end">ekimden sonraki gün</text>`;
   const yol=pts=>pts.map((p,i)=>`${i?'L':'M'}${X(p[0]).toFixed(1)},${Y(p[1]).toFixed(1)}`).join('');
-  for(const e of k.egriler) s+=`<path d="${yol(e.nokta)}" fill="none" stroke="#9aa39d" stroke-width="1.2" opacity=".8"><title>${esc(e.etiket)}</title></path>`;
-  const ort=[]; for(let g=0; g<=gmax; g+=5){ const v=k.egriler.map(e=>{const n=e.nokta; for(let i=1;i<n.length;i++) if(n[i-1][0]<=g&&g<=n[i][0]&&n[i][0]-n[i-1][0]<=25) return n[i-1][1]+(n[i][1]-n[i-1][1])*(g-n[i-1][0])/Math.max(1,n[i][0]-n[i-1][0]); return null}).filter(x=>x!=null); if(v.length>=2) ort.push([g, v.reduce((a,b)=>a+b,0)/v.length]) }
-  if(ort.length>1) s+=`<path d="${yol(ort)}" fill="none" stroke="#555" stroke-width="2" stroke-dasharray="5 4"/>`;
+  const ort=[], ust=[], alt=[]; for(let g=0; g<=gmax; g+=5){ const v=k.egriler.map(e=>{const n=e.nokta; for(let i=1;i<n.length;i++) if(n[i-1][0]<=g&&g<=n[i][0]&&n[i][0]-n[i-1][0]<=25) return n[i-1][1]+(n[i][1]-n[i-1][1])*(g-n[i-1][0])/Math.max(1,n[i][0]-n[i-1][0]); return null}).filter(x=>x!=null); if(v.length>=2){ ort.push([g, v.reduce((a,b)=>a+b,0)/v.length]); ust.push([g, Math.max(...v)]); alt.unshift([g, Math.min(...v)]) } }
+  if(ort.length>1) s+=`<path d="${yol([...ust,...alt])}Z" fill="#8fa888" opacity=".28"/>`;
+  if(ort.length>1) s+=`<path d="${yol(ort)}" fill="none" stroke="#7c887f" stroke-width="2" stroke-dasharray="5 4"/>`;
   if(k.bu_yil.length){ s+=`<path d="${yol(k.bu_yil)}" fill="none" stroke="#1a9850" stroke-width="3"/>`;
     for(const p of k.bu_yil) s+=`<circle cx="${X(p[0])}" cy="${Y(p[1])}" r="3.5" fill="#1a9850"><title>${p[0]}. gün: NDVI ${p[1].toFixed(2)}</title></circle>` }
   el.innerHTML=s;
@@ -822,7 +1082,7 @@ function bilgiFormu(t, geom){
       else fc.features.push({type:'Feature', id, properties:yeni, geometry:geom});
       return fc;
     }, `${yeni.ad}: ${t?'bilgiler güncellendi':'yeni tarla'}`);
-    S.secili=id; S.tarih=null; ciz(); location.hash=id;
+    S.secili=null; git(id);
     bildir('Kaydedildi. Hesaplama başladı; birkaç dakika içinde sonuçlar gelir.', 6000);
   });
 }
@@ -844,7 +1104,7 @@ function silFormu(t){
     <div class="btns"><button value="iptal" formnovalidate>Vazgeç</button><button class="ana-btn" value="tamam" style="background:var(--acil);border-color:var(--acil);color:#fff">Sil</button></div>`,
   async()=>{
     S.fc = await GH.degistir('docs/veri/alanlar.geojson', fc=>({...fc, features:fc.features.filter(x=>String(x.id)!==t.id)}), `${t.ad}: silindi`);
-    S.secili=null; history.replaceState(null,'',location.pathname); ciz(); bildir('Tarla silindi.');
+    git('', true); bildir('Tarla silindi.');
   });
 }
 function ayarlar(not){
@@ -874,11 +1134,12 @@ function ayarlar(not){
 }
 
 // ---------- çizim ----------
-function cizimBar(yazi, btn){ $('#cizimYazi').textContent=yazi; $('#cizimBtn').innerHTML=btn; $('#cizimBar').style.display=yazi?'flex':'none' }
+function cizimBar(yazi, btn){ if(!yazi) document.body.classList.remove('cizimde'); $('#cizimYazi').textContent=yazi; $('#cizimBtn').innerHTML=btn; $('#cizimBar').style.display=yazi?'flex':'none' }
+const cizimHazir = () => harita.pm ? true : (bildir('Çizim aracı yüklenemedi. İnternetini kontrol edip sayfayı yenile.'), false);
 function cizimeBasla(){
-  if(!yetki()) return;
-  S.cizim='yeni';
-  if(innerWidth<=880) $('#haritaKap').scrollIntoView({behavior:'smooth'});
+  if(!yetki() || !cizimHazir()) return;
+  if(mobil()) git('harita');
+  S.cizim='yeni'; document.body.classList.add('cizimde');
   harita.pm.enableDraw('Polygon', {snappable:false, allowSelfIntersection:false, templineStyle:{color:'#e9a21b'}, hintlineStyle:{color:'#e9a21b', dashArray:'5,5'}, pathOptions:{color:'#e9a21b'}});
   cizimBar('Tarlanın köşelerine sırayla dokun. Bitirmek için ilk noktaya dokun ya da Bitir\'e bas.',
     `<button type="button" data-c="geri">Son noktayı sil</button> <button type="button" data-c="vazgec">Vazgeç</button> <button type="button" class="ana-btn" data-c="bitir">Bitir</button>`);
@@ -890,9 +1151,10 @@ harita.on('pm:create', e=>{
   bilgiFormu(null, g);
 });
 function sinirDuzenle(t){
-  if(!yetki()) return;
-  const k=S.katmanlar[t.id].getLayers()[0]; S.cizim='duzen';
-  harita.fitBounds(k.getBounds(), {padding:[40,40]});
+  if(!yetki() || !cizimHazir()) return;
+  if(mobil()){ S.gor='harita'; history.pushState(null,'','#harita'); ciz(); uydur(false) }
+  const k=S.katmanlar[t.id].getLayers()[0]; S.cizim='duzen'; document.body.classList.add('cizimde');
+  harita.fitBounds(k.getBounds(), {padding:[50,90]});
   k.pm.enable({allowSelfIntersection:false, snappable:false});
   cizimBar('Köşeleri sürükle; kenar ortasındaki noktalarla yeni köşe ekle.',
     `<button type="button" data-c="duzvazgec">Vazgeç</button> <button type="button" class="ana-btn" data-c="duzkaydet">Kaydet</button>`);
@@ -917,15 +1179,19 @@ $('#cizimBar').addEventListener('click', async e=>{
 });
 
 // ---------- olaylar ----------
-function sec_(id){ S.secili=id; S.tarih=null; history.replaceState(null,'',id?'#'+id:location.pathname); ciz();
-  if(id && innerWidth<=880) $('#panel').scrollIntoView({behavior:'smooth'});
-  if(id){ const k=S.katmanlar[id]; if(k) harita.fitBounds(k.getBounds(), {padding:[30,30], maxZoom:17}) } }
+const katmanSec = k => { S.katman=k; ls.set('katman', k); ciz() };
+$('#katmanlar').addEventListener('click', e=>{ const el=e.target.closest('[data-katman]'); if(el) katmanSec(el.dataset.katman) });
 $('#panel').addEventListener('click', e=>{
-  const el=e.target.closest('[data-sec],[data-geri],[data-katman],[data-tarih],[data-sulekle],[data-sulsil],[data-bilgi],[data-sinir],[data-sil],[data-sezon],[data-gubrekle],[data-gubretamam],[data-gubresil],[data-hasatekle],[data-hasatsil]'); if(!el) return;
+  const el=e.target.closest('[data-sec],[data-tab],[data-ekle],[data-ayar],[data-isver],[data-suver],[data-nasil],[data-karneac],[data-katman],[data-tarih],[data-sulekle],[data-sulsil],[data-bilgi],[data-sinir],[data-sil],[data-sezon],[data-gubrekle],[data-gubretamam],[data-gubresil],[data-hasatekle],[data-hasatsil]'); if(!el) return;
   const t=tarlalar().find(x=>x.id===S.secili);
-  if(el.dataset.sec!=null) sec_(el.dataset.sec);
-  else if(el.dataset.geri!=null) sec_(null);
-  else if(el.dataset.katman){ S.katman=el.dataset.katman; ls.set('katman', S.katman); ciz() }
+  if(el.dataset.sec!=null) git(el.dataset.sec);
+  else if(el.dataset.tab) sekme(el.dataset.tab);
+  else if(el.dataset.nasil!=null){ git(el.dataset.nasil); sekme('gubre') }
+  else if(el.dataset.karneac!=null){ git(el.dataset.karneac); sekme('gecmis') }
+  else if(el.dataset.ekle!=null) cizimeBasla();
+  else if(el.dataset.ayar!=null) ayarlar();
+  else if(el.dataset.isver!=null||el.dataset.suver!=null){ if(yetki()) topluFormu(S.isler[+(el.dataset.isver??el.dataset.suver)]) }
+  else if(el.dataset.katman) katmanSec(el.dataset.katman);
   else if(el.dataset.tarih){ S.tarih=el.dataset.tarih; if(el.dataset.isil) S.katman='isil'; else if(S.katman==='yok' || (S.katman==='isil' && !el.closest('.tarihler'))) S.katman='ndvi'; ciz() }
   else if(el.dataset.sulekle!=null){ if(yetki()) sulamaFormu(t) }
   else if(el.dataset.gubrekle!=null){ if(yetki()) gubreFormu(t, false) }
@@ -951,17 +1217,20 @@ $('#panel').addEventListener('click', e=>{
       .then(a=>{S.sulamalar=a; ciz(); bildir('Kayıt silindi.')}).catch(err=>bildir(hataMetni(err), 8000));
   }
 });
-$('#ekle').addEventListener('click', cizimeBasla);
-$('#ayarBtn').addEventListener('click', ()=>ayarlar());
+function sekme(k){
+  S.tab=k; ciz(); const p=$('#panel'), y=p.querySelector('.sekmeler'); if(!y) return;
+  if(mobil()){ const ust=y.previousElementSibling.getBoundingClientRect().bottom+scrollY; if(scrollY>ust) scrollTo(0, ust) } else p.scrollTop=Math.min(p.scrollTop, y.previousElementSibling.offsetTop+y.previousElementSibling.offsetHeight-p.offsetTop);
+}
 $('#konum').addEventListener('click', ()=>harita.locate({setView:true, maxZoom:16}));
 harita.on('locationerror', ()=>bildir('Konum alınamadı. Tarayıcıda konum iznini kontrol et.'));
 harita.on('locationfound', e=>L.circleMarker(e.latlng, {radius:7, color:'#fff', weight:3, fillColor:'#2b7bba', fillOpacity:1}).addTo(harita));
-addEventListener('hashchange', ()=>{ const id=decodeURIComponent(location.hash.slice(1)); if(id!==(S.secili||'')) { S.secili=id||null; S.tarih=null; ciz() } });
+addEventListener('popstate', ()=>{ if(S.cizim) return; adresten(); ciz(); uydur(false) });
+let genislik=innerWidth; addEventListener('resize', ()=>{ if(innerWidth!==genislik){ genislik=innerWidth; if(!S.cizim){ ciz(); uydur(false) } } });
 document.addEventListener('visibilitychange', ()=>{ if(!document.hidden && Date.now()-S.yuklendi>10*60e3) yukle() });
-const yeniden=new ResizeObserver(()=>{ const t=tarlalar().find(x=>x.id===S.secili); if(t){ grafikIndeks(t); grafikIsil(t); grafikGecmis(t); t.s?.su?.gunler && grafikSu(t.s.su) } });
+const yeniden=new ResizeObserver(()=>{ const t=tarlalar().find(x=>x.id===S.secili); if(t){ grafikIndeks(t); grafikIsil(t); grafikGecmis(t, S.tab==='ozet'); t.s?.su?.gunler && grafikSu(t.s.su) } });
 yeniden.observe($('#panel'));
 
-S.secili = decodeURIComponent(location.hash.slice(1)) || null;
+adresten(); document.body.className='gor-'+S.gor;
 yukle().catch(e=>{ $('#panel').innerHTML='<p>Veriler yüklenemedi. Sayfayı yenile.</p>'; console.error(e) });
 }
 </script>
