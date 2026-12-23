@@ -33,7 +33,7 @@
    "ort": 0.243
   },
   "su": {
-   "yagis": 99,
+   "yagis": 100,
    "sulama": 0,
    "sulama_n": 0,
    "tuketim": 30,
@@ -85,7 +85,7 @@
    "ort": 0.175
   },
   "su": {
-   "yagis": 96,
+   "yagis": 98,
    "sulama": 0,
    "sulama_n": 0,
    "tuketim": 11,
@@ -143,7 +143,7 @@
    "ort": 0.36
   },
   "su": {
-   "yagis": 105,
+   "yagis": 107,
    "sulama": 0,
    "sulama_n": 0,
    "tuketim": 36,
@@ -199,7 +199,7 @@
    "ort": 0.29
   },
   "su": {
-   "yagis": 99,
+   "yagis": 100,
    "sulama": 0,
    "sulama_n": 0,
    "tuketim": 34,
@@ -252,7 +252,7 @@
   },
   "gecmis_ndvi": null,
   "su": {
-   "yagis": 98,
+   "yagis": 99,
    "sulama": 0,
    "sulama_n": 0,
    "tuketim": 30,
@@ -307,7 +307,7 @@
    "ort": 0.395
   },
   "su": {
-   "yagis": 94,
+   "yagis": 95,
    "sulama": 0,
    "sulama_n": 0,
    "tuketim": 38,
