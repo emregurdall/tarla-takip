@@ -224,4 +224,5 @@ def bilanco(ozellik, hava, gozlemler, sulamalar, bugun, kuru_gunler=()):
         "sicaklik": [{"t": d["t"], "tmin": d["tmin"], "tmax": d["tmax"], "evre": d["evre"], "gun": d["gun"]}
                      for d in ([son] + gelecek[:4]) if d.get("tmin") is not None],
         "gunler": gunler[-120:],
+        "gunler_tum": gunler,  # sezon karnesi için; dosyaya yazılmaz
     }

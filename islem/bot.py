@@ -20,7 +20,7 @@ from zoneinfo import ZoneInfo
 
 import requests
 
-from . import gubre, telegram
+from . import gubre, karne, telegram
 from .gubre_ayar import TAKMA_AD, URUNLER as GU
 
 logging.basicConfig(level=logging.INFO, format="%(asctime)s %(name)s: %(message)s", stream=sys.stdout)
@@ -43,10 +43,11 @@ MIKRO = [0.5, 1, 1.5, 2, 3]
 MM = [20, 30, 40, 60, 80, 100]
 VARS_MM = {"salma": 70, "damla": 30}
 ANA_KLAVYE = {"keyboard": [[{"text": "🧪 Gübre kaydet"}, {"text": "💧 Sulama kaydet"}, {"text": "🌾 Hasat kaydet"}],
-                           [{"text": "📅 Bu hafta gübre"}, {"text": "📋 Durum"}]],
+                           [{"text": "📅 Bu hafta gübre"}, {"text": "📋 Durum"}, {"text": "📊 Karne"}]],
               "resize_keyboard": True, "is_persistent": True}
 KOMUTLAR = [("gubre", "Bu haftanın gübre önerileri"), ("kaydet", "Gübre kaydet"),
-            ("sula", "Sulama kaydet"), ("hasat", "Hasat kaydet"), ("durum", "Tüm tarlaların durumu")]
+            ("sula", "Sulama kaydet"), ("hasat", "Hasat kaydet"), ("durum", "Tüm tarlaların durumu"),
+            ("karne", "Sezon karnesi")]
 URUN_ADI = {"bugday": "Buğday", "arpa": "Arpa", "misir": "Mısır"}
 DURUM_ADI = {"acil": "🔴 Sulama zamanı", "yakin": "🟠 Sulama yaklaşıyor", "izle": "🟡 Bu hafta sulama",
              "iyi": "🟢 Su yeterli", "eksik": "⚪ Bilgi eksik", "sezon_disi": "⚪ Ekili değil"}
@@ -335,6 +336,30 @@ class Bot:
             metin += "\nBu tarlanın su ve gübre takibi durdu. Yeni ekimde ürünü ve ekim tarihini gir."
         return metin
 
+    def karne_metni(self, ad=""):
+        liste = list(oku(os.path.join(SONUC, "karneler.json"), {}).values())
+        if not ad:
+            return karne.ozet(liste, kacis)
+        aid, _ = telegram._tarla_bul(ad, [(a["id"], a["ad"]) for a in self.alanlar()])
+        k = sorted([k for k in liste if k["alan"] == aid], key=lambda k: k["ekim"])
+        if not aid:
+            return "Bu tarlayı bulamadım. Örnek: karne 70lik"
+        return karne.metin(k[-1], kacis) if k else "Bu tarlanın karnesi yok; ürün ve ekim tarihi girilince oluşur."
+
+    def bos_kaydet(self, a, bugun):
+        if a["p"].get("urun") and a["p"].get("ekim") and not (a["p"].get("hasat") or "") > a["p"]["ekim"]:
+            return f"{kacis(a['ad'])} kayıtta ekili görünüyor. Hasat ettiysen 🌾 Hasat kaydet'i kullan."
+        self.tazele(zorla=True)
+        yol_a = os.path.join(VERI, "alanlar.geojson")
+        fc = oku(yol_a, {"features": []})
+        for f in fc.get("features", []):
+            if str(f.get("id") or (f.get("properties") or {}).get("id")) == a["id"]:
+                f["properties"]["bos"] = bugun.isoformat()
+        yaz(yol_a, fc)
+        self.gonder_depo([yol_a], f"Telegram: {a['ad']} boş")
+        self.tetik_zamani = time.time() + 20
+        return f"✅ {kacis(a['ad'])} boş olarak kaydedildi. Yeşerirse yabancı ot sayılır, 6 ay sormam."
+
     def toprak_kaydet(self, a, secim, olay, bugun, u):
         self.kayit_ekle("tg_toprak.json", [{"alan": a["id"], "t": bugun.isoformat(), "secim": secim, "olay": olay,
                                             "kaynak": "telegram", "u": u}], f"Telegram: {a['ad']} toprak gözlemi")
@@ -445,11 +470,19 @@ class Bot:
                 "💧 <b>Sulama kaydet</b>: tarla → miktar → gün\n"
                 "🌾 <b>Hasat kaydet</b>: tarla → gün → toplam ton (ya da römork sayısı)\n"
                 "📅 <b>Bu hafta gübre</b>: tüm tarlaların bu haftaki gübre önerisi\n"
-                "📋 <b>Durum</b>: tüm tarlaların su durumu\n\n"
+                "📋 <b>Durum</b>: tüm tarlaların su durumu\n"
+                "📊 <b>Karne</b>: sezon karşılaştırması; tek tarla için <code>karne 70lik</code>\n\n"
                 "Yazarak da olur: <code>gübre 70lik tamam</code>, <code>sula Evin Önü 60 dün</code>\n"
                 "Bot 10:00–19:00 arası hemen cevap verir; dışında yazdıkların sabah işlenir."), ANA_KLAVYE)
         if n in ("/durum", "durum"):
             return telegram.gonder(self.token, cid, self.durum_metni(), ANA_KLAVYE)
+        if n.startswith(("/karne", "karne")):
+            return telegram.gonder(self.token, cid, self.karne_metni(re.sub(r"^/?karne\S*\s*", "", n)), ANA_KLAVYE)
+        m = re.match(r"^(.+?) bos$", n)
+        if m:
+            aid, _ = telegram._tarla_bul(m[1], [(a["id"], a["ad"]) for a in self.alanlar()])
+            if aid:
+                return telegram.gonder(self.token, cid, self.bos_kaydet(self.alan(aid), gun), ANA_KLAVYE)
         if n in ("/gubre", "bu hafta gubre", "haftalik gubre", "gubre listesi"):
             return telegram.gonder(self.token, cid, self.hafta_metni(), ANA_KLAVYE)
         if n in ("/kaydet", "gubre kaydet", "gubre", "gubre ver", "gubreledim"):

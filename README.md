@@ -75,6 +75,8 @@ Tarlanın tamamında NDRE önceki bulutsuz görüntüye göre 0,05 düşerse ve 
 
 - **Landsat NDVI:** Landsat ısıl görüntüleriyle gelen kırmızı/yakın kızılötesi bantlardan NDVI ve NDMI; Sentinel-2'nin ±3 gün içinde bulutsuz görüntüsü yoksa boşluğu doldurur. Aynı gün (±1) çiftlerinden Landsat–Sentinel sapması hesaplanıp düzeltilir. Su hesabında (bitki katsayısı) kullanılır, uyarılarda kullanılmaz; grafikte içi boş eşkenar dörtgen.
 - **Yağış olasılığı:** Open-Meteo çoklu tahmin (ECMWF IFS, ECMWF AIFS, ICON, GFS; ~170 üye). Her modelin olasılığı ayrı hesaplanıp ortalanır. Gübre gün seçiminde ölçüt, o gün ile ertesi günün toplam yağışının eşiği (6/10 mm) geçme olasılığının ≥ %50 olması (verilmiş öneri %40 altına inince geri alınır).
+- **Sezon karnesi:** `islem/karne.py`. Ekimden hasada verim, su, gübre ve uydu gelişimi; aynı dönemdeki tarlalarla ve geçmişle karşılaştırma. `docs/sonuc/karneler.json`'da kalıcı saklanır; hasat kaydedilince Telegram'a gider, `karne` ya da `karne 70lik` ile istenir.
+- **Boş tarla:** Bota `Çakmar boş` yazınca yeşerme yabancı ot sayılır, 6 ay sorulmaz.
 - **Veri kaynağı denetimi:** Bir kaynak uzun süre alınamazsa sitede ve Telegram'da haber verilir. Kod değişince `test/birim_test.py` otomatik çalışır.
 - **NASA ECOSTRESS (70 m):** Uzay İstasyonu ısıl kamerası; yalnız yerel 09–17 gündüz geçişleri. Tarla yüzey sıcaklığı, hava farkı ve aynı geçişte yeşil (NDVI ≥ 0,5) komşu tarlalara göre fark. Susuzluk değerlendirmesinde ısıl gösterge: Landsat ya da ECOSTRESS hangisi daha yeniyse. Komşulara göre +3 °C (ya da hava farkı ≥4 °C ve komşulara göre +1,5 °C) stres.
 - **NASA GPM IMERG:** ≈10 km uydu yağışı (Late, yoksa Early). Geçmiş günlerde su hesabındaki yağış = hava modeli ile uydu yağışının ortalaması.

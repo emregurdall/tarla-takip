@@ -126,6 +126,9 @@ svg text{fill:var(--soluk);font:12px Barlow,sans-serif}
 .karisim{--d:#2f9e57;margin-top:10px}.karisim ul{margin:4px 0 6px;padding-left:18px;font-size:14px}.karisim li{margin:3px 0}
 .isaret .eskenar::before{content:"";display:inline-block;width:8px;height:8px;border:2px solid #1a9850;transform:rotate(45deg);margin-right:6px;vertical-align:middle}
 .eco td:nth-child(n+2){text-align:right}
+.karne{margin-bottom:12px}.karne p{margin:0 0 6px}.karne .sulist b{text-align:right;font-weight:600}.karne small{font-weight:400;color:var(--soluk)}
+.karne-t{overflow-x:auto;margin-top:10px}.karne-t table{width:100%;border-collapse:collapse;font-size:14px}.karne-t th,.karne-t td{padding:6px 4px;border-bottom:1px solid var(--cizgi);text-align:right}
+.karne-t th:first-child,.karne-t td:first-child{text-align:left}.karne-t .bu td{font-weight:700;background:var(--kutu)}
 .tank{border-top:1px solid var(--cizgi);padding:8px 0}.tank .tad{display:inline;margin:0}
 .satir-kutu{display:flex!important;align-items:center;gap:8px;color:var(--ink)!important}.satir-kutu input{min-height:0!important;width:20px;height:20px}
 .damla-alan{border:1px solid var(--cizgi);border-radius:10px;padding:8px 10px;display:grid;gap:8px}.damla-alan legend{font-size:13px;color:var(--soluk);padding:0 4px}.gplan td:last-child{text-align:left;white-space:nowrap}
@@ -457,6 +460,9 @@ function detay(){
     <h3>Geçmiş yıllar</h3>
     ${gecmisBolumu(t)}
 
+    <h3>Sezon karnesi</h3>
+    ${karneBolumu(t)}
+
     <h3>Hasatlar</h3>
     ${hasatBolumu(t)}
 
@@ -534,6 +540,30 @@ function karisimKutusu(k){
 }
 function hasatKayitlari(t){
   return [...S.hasatlar.map((x,i)=>({...x, i})), ...S.tgHasat.map(x=>({...x, tg:true}))].filter(x=>x.alan===t.id).sort((a,b)=>b.t.localeCompare(a.t));
+}
+function karneBolumu(t){
+  const ks=t.s?.karneler||[];
+  if(!ks.length) return '<p class="alt">Ürün ve ekim tarihi girilince oluşur; hasada kadar güncellenir, hasatta kesinleşir.</p>';
+  return karneKutu(ks[0]) + (ks.length>1 ? `<details><summary>Önceki karneler (${ks.length-1})</summary>${ks.slice(1).map(karneKutu).join('')}</details>` : '');
+}
+function karneKutu(k){
+  const v=(x,b=1)=>x==null?'–':sayi(+(+x).toFixed(b));
+  const es=(S.veri?.alanlar||[]).flatMap(a=>(a.karneler||[]).map(x=>({...x, ad:a.ad}))).filter(x=>x.donem===k.donem && x.urun===k.urun && x.amac===k.amac)
+    .sort((a,b)=>(b.verim||0)-(a.verim||0) || (b.gelisim?.ort||0)-(a.gelisim?.ort||0));
+  const sat=(ad,d)=>`<li><span>${ad}</span><b>${d}</b></li>`;
+  return `<div class="karne"><p><b>${esc(k.donem_ad)} · ${esc(URUN[k.urun]||k.urun)} (${k.amac==='dane'?'dane':'silaj'})</b> ${k.bitti?'':'<small>ara karne, sezon sürüyor</small>'}<br>
+    <small>Ekim ${uzun(k.ekim)}${k.hasat?` · hasat ${uzun(k.hasat)}`:''} · ${k.gun} gün</small></p>
+    <ul class="sulist">
+      ${k.bitti||k.verim?sat('Verim', k.verim?`${v(k.verim,2)} ton/da <small>(${v(k.ton)} ton${k.kars?.sira?`, ${k.kars.sayi} tarlada ${k.kars.sira}.`:''})</small>`:'girilmedi'):''}
+      ${k.gelisim?sat('Uydu gelişimi', `ortalama NDVI ${v(k.gelisim.ort,2)} <small>(tepe ${v(k.gelisim.tepe,2)}, ${k.gelisim.yesil_gun} gün tam yeşil)</small>`):''}
+      ${k.su?sat('Su', `${k.su.yagis} mm yağış + ${k.su.sulama} mm sulama <small>(${k.su.sulama_n} kez)</small>`)+sat('Sulama sınırının altında', `${k.su.stres_gun} gün`):''}
+      ${k.su_verimi?sat('Su verimi', `${v(k.su_verimi)} kg ürün / ton su`):''}
+      ${sat('Verilen saf N-P-K', `${v(k.gubre.N)}-${v(k.gubre.P)}-${v(k.gubre.K)} kg/da${k.gubre.plan_N?` <small>(azot önerisi ${v(k.gubre.plan_N)})</small>`:''}`)}
+    </ul>
+    ${k.yorum?.length?`<ul class="gliste">${k.yorum.map(x=>`<li>${esc(x)}</li>`).join('')}</ul>`:''}
+    ${es.length>1?`<div class="karne-t"><table><thead><tr><th>Tarla</th><th>ton/da</th><th>NDVI</th><th>Su mm</th><th>N kg/da</th></tr></thead><tbody>${es.map(x=>
+      `<tr${x.alan===k.alan?' class="bu"':''}><td>${esc(x.ad)}</td><td>${v(x.verim,2)}</td><td>${v(x.gelisim?.ort,2)}</td><td>${x.su?x.su.yagis+x.su.sulama:'–'}</td><td>${v(x.gubre.N)}</td></tr>`).join('')}</tbody></table></div>`:''}
+  </div>`;
 }
 function hasatBolumu(t){
   const k=hasatKayitlari(t), da=t.ha*10;

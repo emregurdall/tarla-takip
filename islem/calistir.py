@@ -15,7 +15,7 @@ from zoneinfo import ZoneInfo
 import numpy as np
 from shapely.geometry import shape
 
-from . import gubre, hava, landsat, nasa, sezon, su, telegram, uydu, yorum
+from . import gubre, hava, karne, landsat, nasa, sezon, su, telegram, uydu, yorum
 from .ayarlar import GERIYE_GUN, SAKLANAN_RESIM, SULAMA_ADI, URUNLER
 
 logging.basicConfig(level=logging.INFO, format="%(asctime)s %(name)s: %(message)s", stream=sys.stdout)
@@ -576,6 +576,41 @@ def main():
             "gubre": gubre_sonuc.get(a["id"]),
         })
 
+    # ---------- 4b. Sezon karnesi ----------
+    karneler = oku(os.path.join(SONUC, "karneler.json"), {})
+    karneler = {x: k for x, k in karneler.items() if k["alan"] in {a["id"] for a in alanlar}}
+    hasatlar = [r for r in oku(os.path.join(VERI, "hasatlar.json"), []) + oku(os.path.join(SONUC, "tg_hasatlar.json"), []) if isinstance(r, dict)]
+    yeni_karne = []
+    for a, c in zip(alanlar, cikti):
+        p, b = a["p"], bilanco.get(a["id"]) or {}
+        try:
+            if p.get("urun") not in URUNLER or not p.get("ekim") or p["ekim"] >= bugun.isoformat():
+                continue
+            eski = karneler.get(f"{a['id']}|{p['ekim']}")
+            son = p["hasat"] if (p.get("hasat") or "") > p["ekim"] else None
+            _, seri = sezon.bul(gecmis.get(a["id"], []), gozlem.get(a["id"], []), bugun)
+            seri = [(dt.date.fromordinal(g).isoformat(), v) for g, v in seri]
+            if not b.get("gunler_tum"):  # sezon kapandı: su hesabını hasat gününe kadar yeniden yap
+                orta = shape(a["geom"]).centroid
+                hv = hava_veri.get(hava.anahtar(orta.y, orta.x))
+                if hv and son:
+                    nokta = {**((eski or {}).get("ndvi") or {}), **dict(seri)}
+                    kuru = [r["t"] for r in toprak_cevap if r.get("alan") == a["id"] and r.get("secim") == "k" and r["t"] >= p["ekim"]]
+                    b = su.bilanco(p, hv, [{"t": t, "ndvi": v} for t, v in sorted(nokta.items())],
+                                   [s for s in tum_sulama if s["alan"] == a["id"]], min(bugun, dt.date.fromisoformat(son)), kuru)
+            yeni_karne.append(karne.hesapla(eski, a, p, a["dekar"], b, gubreler + tg_gubreler, gubre_sonuc.get(a["id"]),
+                                            c["sezonlar"], seri, c["uyarilar"], bugun))
+        except Exception as e:
+            log.exception("Karne hatası (%s): %s", a["id"], e)
+    try:
+        karneler = karne.guncelle(karneler, yeni_karne, hasatlar)
+    except Exception as e:
+        log.exception("Karne karşılaştırma hatası: %s", e)
+    for c in cikti:
+        c["su"].pop("gunler_tum", None)
+        c["karneler"] = [karne.sayfa(k) for k in sorted(karneler.values(), key=lambda k: k["ekim"], reverse=True)
+                         if k["alan"] == c["id"] and "yorum" in k]
+
     # ---------- 5. Bildirim ----------
     gonderilen = durum.setdefault("gonderilen", {})
     for a in alanlar:  # su durumu düzelince eski su uyarılarını sıfırla
@@ -627,6 +662,7 @@ def main():
             dene("gübre", gubre_bildir, token, chat_id, alanlar, gubre_sonuc, durum, bugun, adres, havasiz)
             dene("yağış sorusu", yagis_sor, token, chat_id, yagis_soru, yagis_cevap, durum)
             dene("toprak sorusu", toprak_sor, token, chat_id, toprak_soru, toprak_cevap, durum, bugun)
+            dene("karne", karne_bildir, token, chat_id, karneler, bugun, adres)
             dene("veri kaynakları", kaynak_bildir, token, chat_id, durum, simdi)
     if gidecek and not (token and chat_id):
         log.info("Telegram ayarlı değil; %d tarla için uyarı gönderilmedi", len(gidecek))
@@ -656,6 +692,7 @@ def main():
         "bugun": bugun.isoformat(), "son_goruntu": son_goruntu,
         "telegram": bool(token and chat_id), "kaynak_sorun": kaynak_sorunlari(durum, simdi), "alanlar": cikti,
     })
+    yaz(os.path.join(SONUC, "karneler.json"), karneler, 1)
     yaz(os.path.join(SONUC, "gozlem.json"), gozlem)
     yaz(os.path.join(SONUC, "isil.json"), isil)
     yaz(os.path.join(SONUC, "gecmis.json"), gecmis)
@@ -756,6 +793,19 @@ def toprak_sor(token, chat_id, sorular, cevaplar, durum, bugun):
             break
     for k in list(soruldu)[:-100]:
         soruldu.pop(k)
+
+
+def karne_bildir(token, chat_id, karneler, bugun, adres):
+    """Hasat edilen tarlanın karnesi bir kez gider; ton sonradan girilirse bir kez daha."""
+    for k in karneler.values():
+        tur = "tonlu" if k.get("verim") else "tonsuz"
+        if not (k["bitti"] and k["hasat"]) or k.get("gonderildi") in (tur, "tonlu"):
+            continue
+        if (bugun - dt.date.fromisoformat(k["hasat"])).days > 60 and tur == "tonsuz":
+            continue
+        telegram.gonder(token, chat_id, karne.metin(k, telegram_kacis)
+                        + (f'\n<a href="{adres}#{k["alan"]}">Haritada aç</a>' if adres else ""))
+        k["gonderildi"] = tur
 
 
 def gubre_bildir(token, chat_id, alanlar, gubre_sonuc, durum, bugun, adres, havasiz=()):

@@ -373,7 +373,8 @@
     "ekim": null,
     "sulama": "salma",
     "toprak": "tinli",
-    "hasat": null
+    "hasat": null,
+    "bos": "2026-12-23"
    },
    "geometry": {
     "type": "Polygon",

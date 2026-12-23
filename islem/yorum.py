@@ -46,10 +46,14 @@ def uret(ozellik, su, gozlemler, kardesler, bugun, diger_dre=()):
     if not ozellik.get("urun") or not ozellik.get("ekim"):
         yorum.append("Ürün ve ekim tarihini girersen su takibi ve sulama uyarısı da başlar.")
         yesil = [o for o in temiz if _gun(o["t"], bugun_s) <= 45]
-        if yesil and yesil[-1]["ndvi"] >= 0.4 and yesil[-1]["ndvi"] - min(o["ndvi"] for o in yesil) >= 0.15:
+        bos = ozellik.get("bos")  # "tarla boş" dediğin gün; 6 ay geçerli
+        if bos and _gun(bos, bugun_s) <= 180:
+            if yesil and yesil[-1]["ndvi"] >= 0.3:
+                yorum.append(f"Tarla boş ({bos[8:10]}.{bos[5:7]}.{bos[:4]} tarihinde bildirdin); uydudaki yeşillik yabancı ot (NDVI {yesil[-1]['ndvi']:.2f}).")
+        elif yesil and yesil[-1]["ndvi"] >= 0.4 and yesil[-1]["ndvi"] - min(o["ndvi"] for o in yesil) >= 0.15:
             uyari.append({"anahtar": "ekim_sor", "seviye": "bilgi", "tekrar": 45,
                           "metin": f"Tarla yeşeriyor (NDVI {yesil[-1]['ndvi']:.2f}) ama ürün ve ekim tarihi girilmemiş. Ekiliyse sitede "
-                                   "tarla bilgilerine gir; su, gübre ve hastalık takibi o zaman başlar."})
+                                   "tarla bilgilerine gir; su, gübre ve hastalık takibi o zaman başlar. Boşsa bota tarla adı ve \"boş\" yaz; bir daha sormam."})
     elif su.get("durum") == "sezon_disi":
         yorum.append("Ekim tarihi henüz gelmedi." if su.get("neden") == "ekilmedi"
                      else "Sezon bitmiş görünüyor (hasat). Yeni ekimde ürün ve ekim tarihini güncelle.")

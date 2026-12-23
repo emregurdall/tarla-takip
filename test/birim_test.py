@@ -5,7 +5,7 @@ import sys
 from unittest import mock
 
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
-from islem import gubre, hava, su, telegram, yorum  # noqa: E402
+from islem import gubre, hava, karne, su, telegram, yorum  # noqa: E402
 from islem.ayarlar import URUNLER  # noqa: E402
 
 G = dt.timedelta(days=1)
@@ -126,6 +126,46 @@ def test_gubre_yagis():
     assert karar(0.45)["karar"] == "bekle"
     assert karar(0.45, "uygula|2026-12-24|ure:13.0").get("gun") == "2026-12-24"
     assert karar(0.35, "uygula|2026-12-24|ure:13.0")["karar"] == "bekle"
+
+
+def test_karne():
+    """Sezon ortasından hasada: iki tarla, sonradan girilen ton, yeni ekim ve ekim düzeltmesi."""
+    ekim, hasat = dt.date(2026, 11, 20), dt.date(2027, 5, 10)
+    h = iklim(ekim, 175, hasat, yagis=lambda t: 4.0 if t.day % 5 == 0 else 0.0, et0=lambda t: 2.0)
+
+    def seri(tepe):
+        return [((ekim + g * G).isoformat(), round(min(tepe, 0.1 + g * 0.012), 2)) for g in range(0, 171, 6)]
+    kar, gubreler = {}, [{"alan": "a", "t": "2026-12-24", "urun": "ure", "kg": 13}]
+
+    def calis(bugun, hasatlar, kapali, ekim_a=ekim):
+        yeni = []
+        for i, tepe in (("a", 0.95), ("b", 0.75)):
+            e = ekim_a if i == "a" else ekim
+            p = {"urun": "bugday", "ekim": e.isoformat(), "hasat": hasat.isoformat() if kapali else None, "sulama": "salma", "toprak": "tinli"}
+            s = [x for x in seri(tepe) if x[0] <= bugun.isoformat()]
+            b = su.bilanco(p, h, [{"t": t, "ndvi": v} for t, v in s], [], bugun)
+            assert b["durum"] not in ("eksik", "sezon_disi"), b
+            yeni.append(karne.hesapla(kar.get(f"{i}|{p['ekim']}"), {"id": i, "ad": i.upper()}, p, 100, b, gubreler,
+                                      {"sezon": {"N": {"plan": 15}}} if not kapali else None, [], s,
+                                      [{"anahtar": "klorofil:x"}] if i == "b" and not kapali else [], bugun))
+        return karne.guncelle(kar, yeni, hasatlar)
+    kar = calis(dt.date(2027, 2, 20), [], False, ekim + 3 * G)
+    kar = calis(dt.date(2027, 3, 20), [], False)  # ekim tarihi düzeltildi: eski karne silinir
+    assert len(kar) == 2 and not any(k["bitti"] for k in kar.values())
+    a, b = f"a|{ekim}", f"b|{ekim}"
+    assert kar[a]["gubre"]["N"] == 6 and kar[a]["gelisim"]["ort"] > kar[b]["gelisim"]["ort"] and "klorofil" in kar[b]["uyari"]
+    kar = calis(hasat, [{"alan": "a", "t": hasat.isoformat(), "ekim": ekim.isoformat(), "urun": "bugday", "ton": 400}], True)
+    assert kar[a]["bitti"] and kar[a]["verim"] == 4 and kar[a]["gubre"]["plan_N"] == 15 and "girilmedi" in kar[b]["yorum"][0]
+    kay = [{"alan": "a", "t": hasat.isoformat(), "ekim": ekim.isoformat(), "ton": 400}, {"alan": "b", "t": hasat.isoformat(), "urun": "bugday", "ton": 300}]
+    kar = karne.guncelle(kar, [], kay)
+    assert kar[a]["kars"]["sira"] == 1 and kar[b]["kars"]["sira"] == 2 and kar[a]["su_verimi"]
+    for k in kar.values():
+        assert "None" not in karne.metin(k) and "ndvi" not in karne.sayfa(k)
+    assert "ton/da" in karne.ozet(list(kar.values()))
+    print(karne.metin(kar[a]) + "\n" + karne.metin(kar[b]))
+    son = karne.hesapla(None, {"id": "a", "ad": "A"}, {"urun": "misir", "ekim": "2027-06-20"}, 100, None, [], None, [], [], [], dt.date(2027, 7, 1))
+    kar = karne.guncelle(kar, [son], kay)
+    assert len(kar) == 3 and kar[a]["verim"] == 4
 
 
 if __name__ == "__main__":
