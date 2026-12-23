@@ -52,9 +52,7 @@
   "notlar": [],
   "verim": null,
   "su_verimi": null,
-  "kars": {
-   "ndvi": 0.273
-  },
+  "kars": {},
   "yorum": []
  },
  "tmxllkfot|2026-12-09": {
@@ -107,9 +105,7 @@
   "verim": null,
   "su_verimi": null,
   "kars": {},
-  "yorum": [
-   "Bu tarlanın geçmiş 5 sezonuna göre gelişim daha zayıf (ortalama NDVI 0,12, geçmişte 0,17)."
-  ]
+  "yorum": []
  },
  "tmxllljvh|2026-11-17": {
   "alan": "tmxllljvh",
@@ -166,12 +162,8 @@
   "notlar": [],
   "verim": null,
   "su_verimi": null,
-  "kars": {
-   "ndvi": 0.237
-  },
-  "yorum": [
-   "Uydu gelişimi öteki tarlalardan güçlü (ortalama NDVI 0,36, onlarda 0,24)."
-  ]
+  "kars": {},
+  "yorum": []
  },
  "tmxllmeyx|2026-11-19": {
   "alan": "tmxllmeyx",
@@ -226,12 +218,8 @@
   "notlar": [],
   "verim": null,
   "su_verimi": null,
-  "kars": {
-   "ndvi": 0.237
-  },
-  "yorum": [
-   "Uydu gelişimi öteki tarlalardan güçlü (ortalama NDVI 0,32, onlarda 0,24)."
-  ]
+  "kars": {},
+  "yorum": []
  },
  "tmxlln9oc|2026-11-22": {
   "alan": "tmxlln9oc",
@@ -283,12 +271,8 @@
   "notlar": [],
   "verim": null,
   "su_verimi": null,
-  "kars": {
-   "ndvi": 0.285
-  },
-  "yorum": [
-   "Uydu gelişimi öteki tarlalardan zayıf (ortalama NDVI 0,2, onlarda 0,28)."
-  ]
+  "kars": {},
+  "yorum": []
  },
  "tmxlrz3jo|2026-11-20": {
   "alan": "tmxlrz3jo",
@@ -342,12 +326,7 @@
   "notlar": [],
   "verim": null,
   "su_verimi": null,
-  "kars": {
-   "ndvi": 0.285
-  },
-  "yorum": [
-   "Uydu gelişimi öteki tarlalardan zayıf (ortalama NDVI 0,23, onlarda 0,28).",
-   "Bu tarlanın geçmiş 7 sezonuna göre gelişim daha zayıf (ortalama NDVI 0,23, geçmişte 0,4)."
-  ]
+  "kars": {},
+  "yorum": []
  }
 }
