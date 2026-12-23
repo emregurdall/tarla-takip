@@ -449,6 +449,13 @@ function bulaniklastir(A, W, H, sigma, r){ // ağırlıklı (yalnızca dolu piks
   }
   return A;
 }
+function kenarAt(A, p, W, H){ // en dıştaki ~10 m'ye yol ve ağaç karışır (uydu geçişi birkaç metre kayabilir): görünümde içerideki değerle dolar
+  const at=[]; let dolu=0;
+  for(let y=0;y<H;y++) for(let x=0;x<W;x++){ const i=(y*W+x)*4; if(!A[i+3]) continue; dolu++;
+    if(p[i+3]<232) continue; // bulut ve su birikintisi kareleri kalsın
+    kontrol: for(let v=-3;v<=3;v++) for(let u=-4;u<=4;u++){ const X=x+u, Y=y+v; if(X<0||Y<0||X>=W||Y>=H||!A[(Y*W+X)*4+3]){ at.push(i); break kontrol } } }
+  if(at.length<dolu*.5) for(const i of at) A[i]=A[i+1]=A[i+2]=A[i+3]=0; // dar tarlada dokunma
+}
 function uyduResmi(t, o, katman){
   const yol=`sonuc/img/${encodeURIComponent(t.id)}/${o.t}_${katman}.png`, anahtar=yol+JSON.stringify(t.f.geometry).length;
   if(!RESIM.has(anahtar)) RESIM.set(anahtar, new Promise((tamam, hata)=>{
@@ -458,7 +465,8 @@ function uyduResmi(t, o, katman){
       const c=k.getContext('2d', {willReadFrequently:true}); c.drawImage(im,0,0);
       const px=c.getImageData(0,0,W,H), p=px.data, A=new Float32Array(p.length);
       for(let i=0;i<p.length;i+=4) if(p[i+3]>20){ const y=katman==='ndvi'?yeniRenk(p[i],p[i+1],p[i+2]):[p[i],p[i+1],p[i+2]]; A[i]=y[0]; A[i+1]=y[1]; A[i+2]=y[2]; A[i+3]=1 }
-      const B=bulaniklastir(A,W,H,2.1,6), G=bulaniklastir(A,W,H,6,16);
+      if(katman!=='isil') kenarAt(A,p,W,H);
+      const B=bulaniklastir(A,W,H,2.1,6), G=bulaniklastir(A,W,H,8,28);
       for(let i=0;i<p.length;i+=4){ const S1=B[i+3]>0.4?B:G, a=S1[i+3]; if(a>1e-6){ p[i]=S1[i]/a; p[i+1]=S1[i+1]/a; p[i+2]=S1[i+2]/a; p[i+3]=255 } else p[i+3]=0 }
       c.putImageData(px,0,0);
       const kat=Math.min(6, Math.max(2, Math.round(1000/Math.max(W,H)))), b=document.createElement('canvas'); b.width=W*kat; b.height=H*kat;
