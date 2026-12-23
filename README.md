@@ -116,7 +116,7 @@ Tarlaları çizip kaydettiğinde hesaplama kendiliğinden başlar. Son 5 ayın g
 
 | Yol | Ne |
 |---|---|
-| `docs/index.html` | Site: Bugün (yapılacak işler), Harita (‹ › ile tarladan tarlaya geçiş), Kaydet, Karne. Uydu kareleri yalnızca görünümde yumuşatılır, hesaplar ham değerlerle yapılır |
+| `docs/index.html` | Site: Bugün (yapılacak işler), Harita (‹ › ile tarladan tarlaya geçiş), Kaydet, Karne. Uydu kareleri haritada eş değer bölgeleri olarak çizilir, hesaplar ham değerlerle yapılır |
 | `docs/veri/alanlar.geojson` | Tarla sınırları ve bilgileri (sayfa yazar) |
 | `docs/veri/sulamalar.json` | Sayfadan girilen sulamalar |
 | `docs/sonuc/` | Program çıktıları: `veri.json`, NDVI/NDMI resimleri, Telegram sulamaları, durum |
