@@ -394,6 +394,8 @@ def _gun_sec(yontem, kalemler, aralik, hava, su, sulama, toprak, bugun, simdi_sa
         px = w.get("p") or 0.0
         if o:
             ol = o.get("p10_2", o["p10"]) if esik >= 10 else o.get("p6_2", o["p6"])
+            if "p6_2" in o and (o.get("med") or 0) < 2 and o["p6"] < 0.3:
+                ol = 0.0  # o gün kuru; yağış ertesi gün başlıyor: pencere o günden sayılır, bir gün erken atılmaz
             return ol >= ol_esik, ol, o.get("med_2", o.get("med") or 0)
         return px >= 1.5 * esik, None, px
 

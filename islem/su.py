@@ -147,8 +147,8 @@ def bilanco(ozellik, hava, gozlemler, sulamalar, bugun, kuru_gunler=()):
         gun = (g - ekim).days
         kc, evre = kc_tablo(gun, u)
         kaynak = "tablo"
-        if evre != "baslangic":
-            n = ndvi_gunluk(seri, g) if g <= bugun else None
+        n = ndvi_gunluk(seri, g) if g <= bugun else None
+        if evre != "baslangic" or (n or 0) >= 0.3 or (g > bugun and son_ndvi_kc is not None):
             if n is not None:
                 kc = min(max(1.25 * n + 0.1, 0.3), u["kc"][1] + 0.05)
                 kaynak = "uydu"

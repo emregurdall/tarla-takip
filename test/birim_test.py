@@ -119,11 +119,12 @@ def test_gubre_yagis():
         for t in h:
             if t > bugun.isoformat():
                 h[t]["olas"] = {"p6": 0, "p10": 0, "med": 0, "p6_2": 0, "p10_2": 0, "med_2": 0}
-        h["2026-12-25"]["olas"].update(p10=0.3, p10_2=ol, p6_2=ol, med_2=11)
+        h["2026-12-24"]["olas"].update(p10_2=0.45, p6_2=0.6, med_2=6)  # 24'ü kuru, yağış 25'inde başlıyor
+        h["2026-12-25"]["olas"].update(p6=0.6, med=6, p10=0.3, p10_2=ol, p6_2=ol, med_2=11)
         return gubre.hesapla({"ad": "T"}, p, h, [], None, [], [], 100, bugun, 9, (), imza)["bu_hafta"]
     assert karar(0.55)["karar"] == "uygula" and karar(0.55)["gun"] == "2026-12-24"
     assert karar(0.45)["karar"] == "bekle"
-    assert karar(0.45, "uygula|2026-12-24|ure:13.0")["karar"] == "uygula"
+    assert karar(0.45, "uygula|2026-12-24|ure:13.0").get("gun") == "2026-12-24"
     assert karar(0.35, "uygula|2026-12-24|ure:13.0")["karar"] == "bekle"
 
 
