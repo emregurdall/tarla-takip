@@ -12,12 +12,12 @@ ARSIV = "https://archive-api.open-meteo.com/v1/archive"
 ALANLAR = "et0_fao_evapotranspiration,precipitation_sum,temperature_2m_min,temperature_2m_max,wind_speed_10m_max"
 
 
-def _get(url, params, deneme=3):
+def _get(url, params, deneme=3, sure=60):
     """Geçici zaman aşımı ve sunucu hatalarında birkaç kez dener."""
     import time
     for k in range(deneme):
         try:
-            r = requests.get(url, params=params, timeout=60)
+            r = requests.get(url, params=params, timeout=sure)
             if r.status_code >= 500 and k < deneme - 1:
                 raise requests.HTTPError(f"{r.status_code}")
             r.raise_for_status()
@@ -147,15 +147,14 @@ def yagis_olasiligi(lat, lon):
     for m in ENSEMBLE_MODELLER:
         try:
             r = _get(ENSEMBLE, deneme=2, params={"latitude": round(lat, 3), "longitude": round(lon, 3), "daily": "precipitation_sum",
-                                               "models": m, "forecast_days": 8, "timezone": "Europe/Istanbul"}, timeout=60)
-            r.raise_for_status()
+                                               "models": m, "forecast_days": 8, "timezone": "Europe/Istanbul"})
             d = r.json().get("daily") or {}
             uyeler = [k for k in d if k.startswith("precipitation_sum_member")]
             if len(uyeler) < 5:
                 continue
             modeller[m] = (d["time"], np.array([[np.nan if x is None else x for x in d[k]] for k in uyeler], dtype=float))
         except Exception as e:
-            log.info("Ensemble %s alınamadı: %s", m, e)
+            log.warning("Ensemble %s alınamadı: %s", m, e)
     out = {}
     for m, (zaman, v) in modeller.items():
         for i, t in enumerate(zaman):
