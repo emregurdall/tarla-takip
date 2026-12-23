@@ -1,0 +1,353 @@
+{
+ "tmxlljdy1|2026-11-21": {
+  "alan": "tmxlljdy1",
+  "ad": "Evin Önü",
+  "urun": "bugday",
+  "amac": "silaj",
+  "ekim": "2026-11-21",
+  "hasat": null,
+  "bitti": false,
+  "gun": 32,
+  "dekar": 194.3,
+  "sulama": "salma",
+  "donem": "2027-kis",
+  "donem_ad": "2027 kışlık",
+  "ndvi": {
+   "2026-11-24": 0.123,
+   "2026-11-29": 0.089,
+   "2026-12-01": 0.146,
+   "2026-12-04": 0.173,
+   "2026-12-07": 0.212,
+   "2026-12-14": 0.374,
+   "2026-12-17": 0.361,
+   "2026-12-22": 0.435
+  },
+  "gelisim": {
+   "ort": 0.25,
+   "tepe": 0.43,
+   "tepe_t": "2026-12-22",
+   "yesil_gun": 0
+  },
+  "gecmis_ndvi": {
+   "n": 6,
+   "ort": 0.243
+  },
+  "su": {
+   "yagis": 99,
+   "sulama": 0,
+   "sulama_n": 0,
+   "tuketim": 30,
+   "stres_gun": 0,
+   "stres_ilk": null
+  },
+  "gubre": {
+   "N": 0,
+   "P": 0,
+   "K": 0,
+   "kayit": 0,
+   "plan_N": 12.9
+  },
+  "uyari": {},
+  "ton": null,
+  "notlar": [],
+  "verim": null,
+  "su_verimi": null,
+  "kars": {
+   "ndvi": 0.273
+  },
+  "yorum": []
+ },
+ "tmxllkfot|2026-12-09": {
+  "alan": "tmxllkfot",
+  "ad": "70lik",
+  "urun": "arpa",
+  "amac": "dane",
+  "ekim": "2026-12-09",
+  "hasat": null,
+  "bitti": false,
+  "gun": 14,
+  "dekar": 71.7,
+  "sulama": "damla",
+  "donem": "2027-kis",
+  "donem_ad": "2027 kışlık",
+  "ndvi": {
+   "2026-12-11": 0.074,
+   "2026-12-14": 0.156,
+   "2026-12-17": 0.117,
+   "2026-12-22": 0.099
+  },
+  "gelisim": {
+   "ort": 0.115,
+   "tepe": 0.16,
+   "tepe_t": "2026-12-14",
+   "yesil_gun": 0
+  },
+  "gecmis_ndvi": {
+   "n": 5,
+   "ort": 0.175
+  },
+  "su": {
+   "yagis": 96,
+   "sulama": 0,
+   "sulama_n": 0,
+   "tuketim": 11,
+   "stres_gun": 0,
+   "stres_ilk": null
+  },
+  "gubre": {
+   "N": 0,
+   "P": 0,
+   "K": 0,
+   "kayit": 0,
+   "plan_N": 9.4
+  },
+  "uyari": {},
+  "ton": null,
+  "notlar": [],
+  "verim": null,
+  "su_verimi": null,
+  "kars": {},
+  "yorum": [
+   "Bu tarlanın geçmiş 5 sezonuna göre gelişim daha zayıf (ortalama NDVI 0,12, geçmişte 0,17)."
+  ]
+ },
+ "tmxllljvh|2026-11-17": {
+  "alan": "tmxllljvh",
+  "ad": "Damın Önü",
+  "urun": "bugday",
+  "amac": "silaj",
+  "ekim": "2026-11-17",
+  "hasat": null,
+  "bitti": false,
+  "gun": 36,
+  "dekar": 113.5,
+  "sulama": "salma",
+  "donem": "2027-kis",
+  "donem_ad": "2027 kışlık",
+  "ndvi": {
+   "2026-11-24": 0.126,
+   "2026-11-29": 0.208,
+   "2026-12-01": 0.241,
+   "2026-12-04": 0.313,
+   "2026-12-07": 0.329,
+   "2026-12-11": 0.391,
+   "2026-12-14": 0.522,
+   "2026-12-17": 0.512,
+   "2026-12-19": 0.541,
+   "2026-12-22": 0.572
+  },
+  "gelisim": {
+   "ort": 0.362,
+   "tepe": 0.57,
+   "tepe_t": "2026-12-22",
+   "yesil_gun": 0
+  },
+  "gecmis_ndvi": {
+   "n": 6,
+   "ort": 0.36
+  },
+  "su": {
+   "yagis": 105,
+   "sulama": 0,
+   "sulama_n": 0,
+   "tuketim": 36,
+   "stres_gun": 0,
+   "stres_ilk": null
+  },
+  "gubre": {
+   "N": 0,
+   "P": 0,
+   "K": 0,
+   "kayit": 0,
+   "plan_N": 12.9
+  },
+  "uyari": {},
+  "ton": null,
+  "notlar": [],
+  "verim": null,
+  "su_verimi": null,
+  "kars": {
+   "ndvi": 0.237
+  },
+  "yorum": [
+   "Uydu gelişimi öteki tarlalardan güçlü (ortalama NDVI 0,36, onlarda 0,24)."
+  ]
+ },
+ "tmxllmeyx|2026-11-19": {
+  "alan": "tmxllmeyx",
+  "ad": "Dursun Bey",
+  "urun": "bugday",
+  "amac": "silaj",
+  "ekim": "2026-11-19",
+  "hasat": null,
+  "bitti": false,
+  "gun": 34,
+  "dekar": 185.9,
+  "sulama": "salma",
+  "donem": "2027-kis",
+  "donem_ad": "2027 kışlık",
+  "ndvi": {
+   "2026-11-24": 0.116,
+   "2026-11-29": 0.157,
+   "2026-12-01": 0.189,
+   "2026-12-04": 0.258,
+   "2026-12-07": 0.287,
+   "2026-12-14": 0.457,
+   "2026-12-17": 0.454,
+   "2026-12-22": 0.531
+  },
+  "gelisim": {
+   "ort": 0.32,
+   "tepe": 0.53,
+   "tepe_t": "2026-12-22",
+   "yesil_gun": 0
+  },
+  "gecmis_ndvi": {
+   "n": 7,
+   "ort": 0.29
+  },
+  "su": {
+   "yagis": 99,
+   "sulama": 0,
+   "sulama_n": 0,
+   "tuketim": 34,
+   "stres_gun": 0,
+   "stres_ilk": null
+  },
+  "gubre": {
+   "N": 0,
+   "P": 0,
+   "K": 0,
+   "kayit": 0,
+   "plan_N": 12.9
+  },
+  "uyari": {},
+  "ton": null,
+  "notlar": [],
+  "verim": null,
+  "su_verimi": null,
+  "kars": {
+   "ndvi": 0.237
+  },
+  "yorum": [
+   "Uydu gelişimi öteki tarlalardan güçlü (ortalama NDVI 0,32, onlarda 0,24)."
+  ]
+ },
+ "tmxlln9oc|2026-11-22": {
+  "alan": "tmxlln9oc",
+  "ad": "Büro Önü",
+  "urun": "bugday",
+  "amac": "silaj",
+  "ekim": "2026-11-22",
+  "hasat": null,
+  "bitti": false,
+  "gun": 31,
+  "dekar": 74.9,
+  "sulama": "salma",
+  "donem": "2027-kis",
+  "donem_ad": "2027 kışlık",
+  "ndvi": {
+   "2026-11-24": 0.139,
+   "2026-11-29": 0.133,
+   "2026-12-01": 0.1,
+   "2026-12-04": 0.135,
+   "2026-12-07": 0.16,
+   "2026-12-14": 0.29,
+   "2026-12-17": 0.267,
+   "2026-12-22": 0.303
+  },
+  "gelisim": {
+   "ort": 0.199,
+   "tepe": 0.3,
+   "tepe_t": "2026-12-22",
+   "yesil_gun": 0
+  },
+  "gecmis_ndvi": null,
+  "su": {
+   "yagis": 98,
+   "sulama": 0,
+   "sulama_n": 0,
+   "tuketim": 30,
+   "stres_gun": 0,
+   "stres_ilk": null
+  },
+  "gubre": {
+   "N": 0,
+   "P": 0,
+   "K": 0,
+   "kayit": 0,
+   "plan_N": 12.9
+  },
+  "uyari": {},
+  "ton": null,
+  "notlar": [],
+  "verim": null,
+  "su_verimi": null,
+  "kars": {
+   "ndvi": 0.285
+  },
+  "yorum": [
+   "Uydu gelişimi öteki tarlalardan zayıf (ortalama NDVI 0,2, onlarda 0,28)."
+  ]
+ },
+ "tmxlrz3jo|2026-11-20": {
+  "alan": "tmxlrz3jo",
+  "ad": "Hakan Yağcılar 166/2",
+  "urun": "bugday",
+  "amac": "silaj",
+  "ekim": "2026-11-20",
+  "hasat": null,
+  "bitti": false,
+  "gun": 33,
+  "dekar": 11.2,
+  "sulama": "salma",
+  "donem": "2027-kis",
+  "donem_ad": "2027 kışlık",
+  "ndvi": {
+   "2026-11-24": 0.151,
+   "2026-12-02": 0.171,
+   "2026-12-04": 0.19,
+   "2026-12-07": 0.223,
+   "2026-12-09": 0.192,
+   "2026-12-14": 0.354,
+   "2026-12-17": 0.374
+  },
+  "gelisim": {
+   "ort": 0.225,
+   "tepe": 0.37,
+   "tepe_t": "2026-12-17",
+   "yesil_gun": 0
+  },
+  "gecmis_ndvi": {
+   "n": 7,
+   "ort": 0.395
+  },
+  "su": {
+   "yagis": 94,
+   "sulama": 0,
+   "sulama_n": 0,
+   "tuketim": 38,
+   "stres_gun": 0,
+   "stres_ilk": null
+  },
+  "gubre": {
+   "N": 0,
+   "P": 0,
+   "K": 0,
+   "kayit": 0,
+   "plan_N": 12.9
+  },
+  "uyari": {},
+  "ton": null,
+  "notlar": [],
+  "verim": null,
+  "su_verimi": null,
+  "kars": {
+   "ndvi": 0.285
+  },
+  "yorum": [
+   "Uydu gelişimi öteki tarlalardan zayıf (ortalama NDVI 0,23, onlarda 0,28).",
+   "Bu tarlanın geçmiş 7 sezonuna göre gelişim daha zayıf (ortalama NDVI 0,23, geçmişte 0,4)."
+  ]
+ }
+}
