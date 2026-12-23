@@ -36,6 +36,7 @@ header .ana-btn{background:var(--vurgu);color:#1d1503}
   <h1>Tarla takip</h1>
   <div class="meta" id="meta">Yükleniyor…</div>
   <span id="calisiyor">Hesaplanıyor…</span>
+  <div id="sorun" class="meta" hidden role="status" style="flex-basis:100%;font-weight:600"></div>
   <button class="ana-btn" id="ekle">+ Tarla ekle</button>
   <button id="ayarBtn">Ayarlar</button>
 </header>
@@ -310,6 +311,10 @@ async function yukle(){
   S.yuklendi = Date.now();
   const v2=S.veri;
   $('#meta').textContent = v2 ? `Güncelleme ${uzun(v2.guncelleme.slice(0,10))} ${v2.guncelleme.slice(11,16)}` + (v2.son_goruntu?` · son uydu geçişi ${kisa(v2.son_goruntu)}`:'') + (v2.telegram?' · Telegram bağlı':'') : 'Henüz hesaplama yapılmadı';
+  const eskiSa = v2 ? (Date.now()-Date.parse(v2.guncelleme))/36e5 : 0, sorun=[];
+  if(eskiSa>24) sorun.push(`Hesaplama ${Math.round(eskiSa/24)} gündür yenilenmedi; gördüğün değerler eski.`);
+  for(const k of v2?.kaynak_sorun||[]) sorun.push(`${k.ad} ${uzun(k.son.slice(0,10))} tarihinden beri alınamıyor: ${k.etki}.`);
+  $('#sorun').textContent = sorun.join(' '); $('#sorun').hidden = !sorun.length;
   ciz(); const ilk=!yukle.oldu; yukle.oldu=true; if(ilk) sinirlaraSigdir();
 }
 function tarlalar(){

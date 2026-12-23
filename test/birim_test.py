@@ -1,0 +1,135 @@
+"""Hızlı testler (ağ gerekmez). Her kod değişikliğinde GitHub'da çalışır: python test/birim_test.py"""
+import datetime as dt
+import os
+import sys
+from unittest import mock
+
+sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
+from islem import gubre, hava, su, telegram, yorum  # noqa: E402
+from islem.ayarlar import URUNLER  # noqa: E402
+
+G = dt.timedelta(days=1)
+
+
+class Yanit:
+    status_code = 200
+
+    def __init__(self, d):
+        self.d = d
+
+    def raise_for_status(self):
+        pass
+
+    def json(self):
+        return self.d
+
+
+def iklim(bas, gun, bugun, yagis=lambda t: 0.0, et0=lambda t: 1.0):
+    """Aylık ortalama sıcaklıkla sahte hava."""
+    out = {}
+    for k in range(gun):
+        t = bas + k * G
+        m = gubre.AYLIK_ORTALAMA[t.month]
+        out[t.isoformat()] = {"et0": et0(t), "p": yagis(t), "tmin": m - 5, "tmax": m + 5, "tahmin": t > bugun, "ruzgar": 8}
+    return out
+
+
+def test_olasilik():
+    """Çoklu tahmin gerçekten hesaplanıyor (bir kez sessizce bozulmuştu)."""
+    d = {"daily": {"time": ["2026-12-25", "2026-12-26"],
+                   **{f"precipitation_sum_member{i:02d}": [6.0, 6.0 if i <= 15 else 0.0] for i in range(1, 21)}}}
+    ob = {}
+    with mock.patch.object(hava.requests, "get", return_value=Yanit(d)):
+        o = hava.yagis_olasiligi(37.8, 27.9, ob)
+    assert o["2026-12-25"]["n_model"] == 4 and o["2026-12-25"]["p10"] == 0 and o["2026-12-25"]["p10_2"] == 0.75, o
+    with mock.patch.object(hava, "_get", side_effect=RuntimeError("servis kapalı")):  # yedek
+        assert hava.yagis_olasiligi(37.8, 27.9, ob) == o
+        assert hava.yagis_olasiligi(37.8, 27.9, {}) == {}
+
+
+def test_hava_yedek():
+    gun = {"daily": {"time": ["2026-12-22", "2026-12-23"], "et0_fao_evapotranspiration": [1, 1], "precipitation_sum": [0, 2],
+                     "temperature_2m_min": [3, 3], "temperature_2m_max": [12, 12], "wind_speed_10m_max": [9, 9]}}
+    ob, b = {}, dt.date(2026, 12, 22)
+    with mock.patch.object(hava.requests, "get", return_value=Yanit(gun)):
+        ilk = hava.gunluk(37.8, 27.9, b, b, ob)
+    with mock.patch.object(hava, "_get", side_effect=RuntimeError("servis kapalı")):
+        assert hava.gunluk(37.8, 27.9, b, b, ob) == ilk
+
+
+def test_mesaj_bolme():
+    metin = "\n".join(f"<b>Tarla {i}</b> " + "x" * 200 for i in range(60))
+    p = telegram.parcala(metin)
+    assert len(p) > 1 and all(len(x) <= 3900 and x.count("<b>") == x.count("</b>") for x in p) and "\n".join(p) == metin
+    assert all(len(x) <= 3900 for x in telegram.parcala("a\n<b>" + "y" * 9000 + "</b>\nb"))
+    assert telegram.parcala("kısa") == ["kısa"]
+
+
+def test_evreler():
+    """Geçmiş sezonlarla uyum: tahılda sararma ≈ 165–185. gün, ikinci ürün mısırda tam örtü ≈ 40–50. gün."""
+    s = su.evre_sureleri("bugday", dt.date(2025, 11, 15), {})
+    assert 90 <= s[0] + s[1] <= 125 and 140 <= sum(s[:3]) <= 172, s
+    s = su.evre_sureleri("misir", dt.date(2026, 6, 25), {})
+    assert 36 <= s[0] + s[1] <= 50 and 78 <= sum(s[:3]) <= 100, s
+
+
+def test_su():
+    bugun = dt.date(2026, 7, 20)
+    ekim = dt.date(2026, 7, 1)
+    h = iklim(dt.date(2026, 3, 1), 149, bugun, et0=lambda t: 6.0)
+    p = {"urun": "misir", "ekim": ekim.isoformat(), "sulama": "salma", "toprak": "tinli"}
+    onceki_urun = [{"t": (dt.date(2026, 3, 1) + k * 5 * G).isoformat(), "ndvi": 0.9 if k < 13 else 0.15} for k in range(28)]
+    kuru = su.bilanco(p, h, onceki_urun, [], bugun)
+    nadas = su.bilanco(p, h, [{**o, "ndvi": 0.12} for o in onceki_urun], [], bugun)
+    assert kuru["ekimde_bos"] > nadas["ekimde_bos"] > 0, (kuru["ekimde_bos"], nadas["ekimde_bos"])
+    sulu = su.bilanco(p, h, onceki_urun, [{"t": "2026-06-29", "mm": 150}], bugun)
+    assert sulu["ekimde_bos"] < kuru["ekimde_bos"]
+    for b in (kuru, nadas, sulu):
+        assert all(0 <= g["dr"] <= g["taw"] + 0.11 for g in b["gunler"])
+    # kış ekiminde ekim öncesi hesaba katılmaz
+    p = {"urun": "bugday", "ekim": "2026-11-20", "sulama": "salma"}
+    b1 = su.bilanco(p, iklim(dt.date(2026, 11, 20), 40, dt.date(2026, 12, 22)), [], [], dt.date(2026, 12, 22))
+    b2 = su.bilanco(p, iklim(dt.date(2026, 10, 1), 90, dt.date(2026, 12, 22)), [], [], dt.date(2026, 12, 22))
+    assert b1["eksik_mm"] == b2["eksik_mm"] and b1["ekimde_bos"] is None
+
+
+def test_hasat_ve_sararma():
+    """Mayıs sonunda sararan tahılda hastalık/susuzluk alarmı, biçilen tarlada NDVI alarmı verilmez."""
+    ekim, bugun = dt.date(2025, 11, 15), dt.date(2026, 5, 22)
+    h = iklim(ekim, 196, bugun, et0=lambda t: 3.0, yagis=lambda t: 5.0)
+    p = {"urun": "arpa", "ekim": ekim.isoformat(), "sulama": "damla", "toprak": "killi"}
+
+    def goz(son):
+        return [{"t": t, "ndvi": n, "ndmi": n / 3, "ndre": n / 2} for t, n in (("2026-05-05", 0.9), ("2026-05-12", 0.78), ("2026-05-20", son))]
+    for son, anahtar in ((0.6, None), (0.2, "hasat_sor")):
+        b = su.bilanco(p, h, goz(son), [], bugun)
+        assert b["evre"] == "gec", b["evre"]
+        _, u = yorum.uret(p, b, goz(son), [], bugun)
+        ad = {x["anahtar"].split(":")[0] for x in u}
+        assert not ad & {"ndvi", "ndmi", "klorofil"} and (anahtar is None or anahtar in ad), ad
+
+
+def test_gubre_yagis():
+    """İki günlük toplam olasılık yeterliyse uygula; verilmiş öneri %40'a kadar korunur."""
+    bugun, ekim = dt.date(2026, 12, 23), dt.date(2026, 11, 20)
+    p = {"urun": "bugday", "ekim": ekim.isoformat(), "sulama": "salma", "toprak": "tinli"}
+
+    def karar(ol, imza=""):
+        h = iklim(ekim, 41, bugun)
+        for t in h:
+            if t > bugun.isoformat():
+                h[t]["olas"] = {"p6": 0, "p10": 0, "med": 0, "p6_2": 0, "p10_2": 0, "med_2": 0}
+        h["2026-12-25"]["olas"].update(p10=0.3, p10_2=ol, p6_2=ol, med_2=11)
+        return gubre.hesapla({"ad": "T"}, p, h, [], None, [], [], 100, bugun, 9, (), imza)["bu_hafta"]
+    assert karar(0.55)["karar"] == "uygula" and karar(0.55)["gun"] == "2026-12-24"
+    assert karar(0.45)["karar"] == "bekle"
+    assert karar(0.45, "uygula|2026-12-24|ure:13.0")["karar"] == "uygula"
+    assert karar(0.35, "uygula|2026-12-24|ure:13.0")["karar"] == "bekle"
+
+
+if __name__ == "__main__":
+    for ad, f in list(globals().items()):
+        if ad.startswith("test_"):
+            f()
+            print("tamam:", ad)
+    assert URUNLER

@@ -2,8 +2,10 @@ name: Telegram botu
 
 on:
   schedule:
-    # Türkiye saatiyle 10:00–18:00 her saat başı başlar, ~57 dakika mesaj bekler (10:00–19:00 anında cevap)
-    - cron: "0 7-15 * * *"
+    # Bot 19:00'a kadar uzun çalışmalarla ayakta kalır ve süresi dolunca kendini yeniden başlatır.
+    # GitHub zamanlayıcısı 40–80 dakika geç kalabildiği için ilk başlatma 08:07 (TR); ötekiler yedek.
+    - cron: "7 5 * * *"
+    - cron: "7 9 * * *"
   workflow_dispatch:
 
 permissions:
@@ -17,12 +19,12 @@ concurrency:
 jobs:
   bot:
     runs-on: ubuntu-latest
-    timeout-minutes: 65
+    timeout-minutes: 350
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v5
         with:
           ref: main
-      - uses: actions/setup-python@v5
+      - uses: actions/setup-python@v6
         with:
           python-version: "3.13"
       - run: pip install -q requests

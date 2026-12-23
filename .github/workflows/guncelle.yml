@@ -2,8 +2,8 @@ name: Tarla güncelle
 
 on:
   schedule:
-    # Türkiye saatiyle 10:00'dan 18:00'e kadar her saat başı (UTC 07–15)
-    - cron: "0 7-15 * * *"
+    # Saatlik hesaplamayı bot başlatır (10:00–18:00); bunlar bot çalışmazsa diye yedek
+    - cron: "37 6-14/2 * * *"
   workflow_dispatch:
   push:
     branches: [main]
@@ -21,15 +21,18 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 70
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v5
         with:
           # tetikleyen eski commit değil, dalın en son hali (önceki çalışmanın sonuçlarıyla)
           ref: ${{ github.ref_name }}
-      - uses: actions/setup-python@v5
+      - uses: actions/setup-python@v6
         with:
           python-version: "3.13"
           cache: pip
       - run: pip install -r requirements.txt
+      - name: Hızlı testler
+        if: github.event_name == 'push'
+        run: python test/birim_test.py
       - name: NASA kimlik dosyası
         run: |
           umask 077

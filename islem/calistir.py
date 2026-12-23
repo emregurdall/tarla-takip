@@ -142,6 +142,12 @@ def main():
     simdi = dt.datetime.now(TZ)
     mesai = 10 <= simdi.hour < 19  # otomatik bildirimler yalnızca 10:00–19:00 arası
 
+    # Veri kaynaklarının sağlığı: en son ne zaman sorunsuz alındı (uzun süre alınamazsa Telegram'dan haber verilir)
+    saglik = durum.setdefault("kaynak", {})
+
+    def saglam(ad):
+        saglik[ad] = simdi.isoformat(timespec="minutes")
+
     # ---------- 2. Uydu görüntüleri ----------
     islenen = durum.setdefault("islenen", {})
     canli = {a["id"] for a in alanlar}
@@ -180,6 +186,8 @@ def main():
             itemler = uydu.ara(bbox, min(bas.values()).isoformat(), bugun.isoformat())
             itemler.sort(key=lambda i: i["properties"]["datetime"])
             log.info("%d uydu geçişi bulundu", len(itemler))
+            if itemler:
+                saglam("sentinel")
             for it in itemler:
                 if time.time() - baslama > SURE_SINIRI:
                     log.warning("Süre sınırı: kalan görüntüler bir sonraki çalışmada işlenecek")
@@ -253,6 +261,7 @@ def main():
             ls_item = landsat.ara(bbox, min(ls_bas.values()).isoformat(), bugun.isoformat())
             ls_item.sort(key=lambda i: i["properties"]["datetime"])
             log.info("%d Landsat geçişi bulundu", len(ls_item))
+            saglam("landsat")
             sicaklik = lambda lat, lon, z: hava.saatlik_sicaklik(lat, lon, z, onbellek)  # noqa: E731
             for it in ls_item:
                 if time.time() - baslama > SURE_SINIRI + 10 * 60:
@@ -294,6 +303,7 @@ def main():
             geri = 20 if ed["granuller"] else GERIYE_GUN
             grl = nasa.ecostress_ara(bbox, bugun - dt.timedelta(days=geri), bugun)
             log.info("%d gündüz ECOSTRESS geçişi bulundu", len(grl))
+            saglam("ecostress")
             sicaklik = lambda lat, lon, z: hava.saatlik_sicaklik(lat, lon, z, onbellek)  # noqa: E731
             for gr in grl:
                 if gr["id"] in ed["granuller"]:
@@ -371,16 +381,20 @@ def main():
             gruplar.setdefault(hava.anahtar(c.y, c.x), []).append((a, c))
     for key, liste in gruplar.items():
         try:
-            bas_t = min(dt.date.fromisoformat(a["p"]["ekim"]) for a, _ in liste)
-            bas_t = min(bas_t, bugun)
+            ekimler = [dt.date.fromisoformat(a["p"]["ekim"]) for a, _ in liste]
+            # ilkbahar/yaz ekiminde toprağın ekim günkü nemi için önceki 120 gün de gerekir
+            bas_t = min([e - dt.timedelta(days=120) if 4 <= e.month <= 9 else e for e in ekimler] + [bugun])
             c = liste[0][1]
             hava_veri[key] = hava.gunluk(c.y, c.x, bas_t, bugun, onbellek)
+            saglam("hava")
         except Exception as e:
             log.warning("Hava verisi alınamadı (%s): %s", key, e)
             continue
         hv = hava_veri[key]
         try:  # uydu yağışı (IMERG): geçmiş günlerde model yağışıyla ortalaması
             im = nasa.imerg_gunluk(c.y, c.x, max(bas_t, bugun - dt.timedelta(days=45)), bugun - dt.timedelta(days=1), onbellek)
+            if any(t >= (bugun - dt.timedelta(days=4)).isoformat() for t in im):
+                saglam("imerg")
             for t, mm in im.items():
                 w = hv.get(t)
                 if w and not w.get("tahmin") and w.get("p") is not None:
@@ -405,7 +419,10 @@ def main():
         except Exception as e:
             log.warning("IMERG alınamadı: %s", e)
         try:  # yağış olasılığı (çoklu tahmin)
-            for t, o in hava.yagis_olasiligi(c.y, c.x).items():
+            olas = hava.yagis_olasiligi(c.y, c.x, onbellek)
+            if olas:
+                saglam("olasilik")
+            for t, o in olas.items():
                 if t in hv:
                     hv[t]["olas"] = o
         except Exception as e:
@@ -449,7 +466,8 @@ def main():
                 kardes.append(dt_temiz[-1])
         kayit = [r for r in gubreler + tg_gubreler if r.get("alan") == a["id"] and r.get("t") and r.get("urun") and r.get("kg")]
         return gubre.hesapla(a, p, hv, gozlem.get(a["id"], []), bilanco.get(a["id"]), kayit, kardes, a["dekar"], bugun,
-                             simdi.hour if simdi.date() == bugun else None, mesgul)
+                             simdi.hour if simdi.date() == bugun else None, mesgul,
+                             (durum.get("gubre", {}).get("imza", {}).get(a["id"]) or {}).get("imza", ""))
 
     for a in alanlar:
         a["dekar"] = alan_dekar(a["geom"])
@@ -490,9 +508,13 @@ def main():
                 continue
             if abs((dt.date.fromisoformat(d["p"]["ekim"]) - dt.date.fromisoformat(p["ekim"])).days) > 7:
                 continue
-            dt_temiz = [o for o in gozlem.get(d["id"], []) if o.get("ndvi") is not None]
-            if dt_temiz and temiz and abs((dt.date.fromisoformat(dt_temiz[-1]["t"]) - dt.date.fromisoformat(temiz[-1]["t"])).days) <= 6:
-                kardes.append(dt_temiz[-1]["ndvi"])
+            if temiz:  # ekimden sonraki aynı gündeki değer: birkaç gün geç ekilen tarla haksız yere "geride" sayılmasın
+                yas = dt.date.fromisoformat(temiz[-1]["t"]) - dt.date.fromisoformat(p["ekim"])
+                n = su.ndvi_gunluk(sorted((dt.date.fromisoformat(o["t"]), o["ndvi"]) for o in gozlem.get(d["id"], [])
+                                          if o.get("ndvi") is not None and o["t"] >= d["p"]["ekim"]),
+                                   dt.date.fromisoformat(d["p"]["ekim"]) + yas, pencere=6)
+                if n is not None:
+                    kardes.append(n)
         diger_dre = [v for k, v in dre_gun.get(temiz[-1]["t"] if temiz else "", {}).items() if k != a["id"]]
         yorumlar, uyarilar = yorum.uret(p, b, gozlem.get(a["id"], []), kardes, bugun, diger_dre)
         try:
@@ -574,6 +596,12 @@ def main():
               if (bugun - dt.date.fromisoformat(v)).days > 120 or k.split("|")[0] not in canli]:
         gonderilen.pop(k)
     adres = site_adresi()
+    def dene(ad, fn, *args):  # biri hata verirse diğer bildirimler yine de gitsin
+        try:
+            fn(*args)
+        except Exception as e:
+            log.exception("Telegram bildirimi gönderilemedi (%s): %s", ad, e)
+
     if token and chat_id:
         try:
             if gidecek and mesai:
@@ -592,12 +620,14 @@ def main():
                 for aid, (a, us) in gidecek.items():  # yalnızca gerçekten gidince işaretle
                     for u in us:
                         gonderilen[f"{aid}|{u['anahtar']}"] = bugun.isoformat()
-            if mesai:
-                gubre_bildir(token, chat_id, alanlar, gubre_sonuc, durum, bugun, adres)
-                yagis_sor(token, chat_id, yagis_soru, yagis_cevap, durum)
-                toprak_sor(token, chat_id, toprak_soru, toprak_cevap, durum, bugun)
         except Exception as e:
-            log.warning("Telegram'a gönderilemedi: %s", e)
+            log.exception("Telegram'a gönderilemedi: %s", e)
+        if mesai:
+            havasiz = {a["id"] for a in alanlar if (bilanco.get(a["id"]) or {}).get("neden") == "hava"}
+            dene("gübre", gubre_bildir, token, chat_id, alanlar, gubre_sonuc, durum, bugun, adres, havasiz)
+            dene("yağış sorusu", yagis_sor, token, chat_id, yagis_soru, yagis_cevap, durum)
+            dene("toprak sorusu", toprak_sor, token, chat_id, toprak_soru, toprak_cevap, durum, bugun)
+            dene("veri kaynakları", kaynak_bildir, token, chat_id, durum, simdi)
     if gidecek and not (token and chat_id):
         log.info("Telegram ayarlı değil; %d tarla için uyarı gönderilmedi", len(gidecek))
     elif gidecek and not mesai:
@@ -624,7 +654,7 @@ def main():
     yaz(os.path.join(SONUC, "veri.json"), {
         "guncelleme": dt.datetime.now(TZ).isoformat(timespec="minutes"),
         "bugun": bugun.isoformat(), "son_goruntu": son_goruntu,
-        "telegram": bool(token and chat_id), "alanlar": cikti,
+        "telegram": bool(token and chat_id), "kaynak_sorun": kaynak_sorunlari(durum, simdi), "alanlar": cikti,
     })
     yaz(os.path.join(SONUC, "gozlem.json"), gozlem)
     yaz(os.path.join(SONUC, "isil.json"), isil)
@@ -634,6 +664,42 @@ def main():
     yaz(os.path.join(SONUC, "durum.json"), durum, 1)
     log.info("Bitti (%.0f sn). Yeni görüntülü tarla: %d, gönderilen uyarı: %d",
              time.time() - baslama, len(yeni_goruntu), sum(len(v[1]) for v in gidecek.values()))
+
+
+# Veri kaynakları: (ad, kaç saat alınamazsa haber verilsin, etkisi)
+KAYNAKLAR = {
+    "sentinel": ("Sentinel-2 uydu görüntüleri", 72, "bitki gelişimi ve klorofil güncellenmiyor"),
+    "landsat": ("Landsat ısıl görüntüleri", 96, "su stresi kanıtı eksik"),
+    "ecostress": ("ECOSTRESS (NASA)", 96, "su stresi kanıtı eksik"),
+    "hava": ("Hava tahmini (Open-Meteo)", 24, "su hesabı ve gübre günleri güncellenmiyor"),
+    "olasilik": ("Yağış olasılığı (çoklu tahmin)", 24, "gübre günü yalnızca tek hava modeline dayanıyor"),
+    "imerg": ("NASA uydu yağışı", 96, "geçmiş yağış yalnızca hava modelinden"),
+}
+
+
+def kaynak_sorunlari(durum, simdi):
+    out = []
+    for k, (ad, saat, etki) in KAYNAKLAR.items():
+        z = durum.get("kaynak", {}).get(k)
+        if z and (simdi - dt.datetime.fromisoformat(z)).total_seconds() > saat * 3600:
+            out.append({"k": k, "ad": ad, "son": z, "etki": etki})
+    return out
+
+
+def kaynak_bildir(token, chat_id, durum, simdi):
+    """Bir veri kaynağı uzun süre alınamıyorsa bir kez haber ver; düzelince unut."""
+    haber = durum.setdefault("kaynak_haber", {})
+    sorun = {s["k"]: s for s in kaynak_sorunlari(durum, simdi)}
+    for k in [k for k in haber if k not in sorun]:
+        haber.pop(k)
+    yeni = [s for k, s in sorun.items() if k not in haber]
+    if not yeni:
+        return
+    telegram.gonder(token, chat_id, "🛠 <b>Veri kaynağı sorunu</b>\n" + "\n".join(
+        f"• {s['ad']}: {dt.datetime.fromisoformat(s['son']).strftime('%d.%m %H:%M')} tarihinden beri alınamıyor; {s['etki']}." for s in yeni)
+        + "\nBirkaç gün sürerse Claude'a haber ver.")
+    for s in yeni:
+        haber[s["k"]] = simdi.date().isoformat()
 
 
 YAGIS_SORU_MM = 15  # model ile uydu en az bu kadar (ve 3 kat) farklıysa sor
@@ -692,7 +758,7 @@ def toprak_sor(token, chat_id, sorular, cevaplar, durum, bugun):
         soruldu.pop(k)
 
 
-def gubre_bildir(token, chat_id, alanlar, gubre_sonuc, durum, bugun, adres):
+def gubre_bildir(token, chat_id, alanlar, gubre_sonuc, durum, bugun, adres, havasiz=()):
     """Haftalık gübre listesi (Pazartesi ya da ilk kez), öneri her değiştiğinde güncelleme, uygulama günü hatırlatma.
 
     Öneri senin kaydın yüzünden değiştiyse (gübre verdin) ayrıca mesaj atılmaz; bot zaten onaylar.
@@ -701,8 +767,8 @@ def gubre_bildir(token, chat_id, alanlar, gubre_sonuc, durum, bugun, adres):
     son = gd.setdefault("imza", {})
     hat = gd.setdefault("hatirlatilan", {})
     hafta = f"{bugun.isocalendar()[0]}-{bugun.isocalendar()[1]:02d}"
-    canli = [(a, gubre_sonuc[a["id"]]) for a in alanlar if gubre_sonuc.get(a["id"])]
-    for k in [k for k in son if k not in {a["id"] for a, _ in canli}]:
+    canli = [(a, gubre_sonuc[a["id"]]) for a in alanlar if gubre_sonuc.get(a["id"]) and a["id"] not in havasiz]
+    for k in [k for k in son if k not in {a["id"] for a, _ in canli} and k not in havasiz]:  # hava alınamadıysa dokunma
         son.pop(k)
     if not canli:
         return

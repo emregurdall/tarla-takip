@@ -1,17 +1,63 @@
 """FAO-56 yöntemiyle günlük kök bölgesi su bilançosu.
 
-Ekim günü toprağın tarla kapasitesinde (dolu) olduğu varsayılır. Her gün:
+Sonbahar/kış ekiminde toprağın dolu başladığı varsayılır. İlkbahar/yaz ekiminde (Nisan–Eylül) ise ekimden önceki
+120 gün de hesaplanır: önceki ürünün kuruttuğu toprak dolu sayılmaz. Kökün henüz inmediği alt katmanın eksiği
+ayrı tutulur ve kök derinleştikçe hesaba girer. Bitki dönemleri takvimden değil sıcaklık toplamından bulunur.
+Her gün:
   eksik = dünkü eksik + bitkinin tükettiği su - etkili yağış - sulama
 Eksik, kolay alınabilir suyu (RAW) geçince bitki strese girmeye başlar: sulama zamanı.
 Bitki katsayısı (Kc) mümkünse uydu NDVI'sından, değilse ürün tablosundan gelir.
 """
 import datetime as dt
 
-from .ayarlar import IZLE_GUN, TOPRAK, URUNLER, VARSAYILAN_SULAMA_MM, VARSAYILAN_TOPRAK, YAKIN_GUN
+from .gubre import _gdd, _iklim
+from .ayarlar import EVRE_GDD, IZLE_GUN, TOPRAK, URUNLER, VARSAYILAN_SULAMA_MM, VARSAYILAN_TOPRAK, YAKIN_GUN
 
 
 def _tarih(s):
     return dt.date.fromisoformat(s)
+
+
+def evre_sureleri(urun, ekim, hava):
+    """Bitki dönemlerinin gün olarak uzunluğu [başlangıç, gelişme, orta, geç], sıcaklık toplamından.
+    Ölçülmüş ve tahmin edilen günlerde gerçek sıcaklık, sonrasında bölgenin aylık ortalaması kullanılır."""
+    esik, gunler, top = list(EVRE_GDD[urun]), [], 0.0
+    for k in range(1, 331):
+        t = ekim + dt.timedelta(days=k - 1)
+        w = hava.get(t.isoformat()) or {}
+        top += _gdd(urun, w["tmin"], w["tmax"]) if w.get("tmin") is not None and w.get("tmax") is not None else _iklim(urun, t.month)
+        while esik and top >= esik[0]:
+            gunler.append(k)
+            esik.pop(0)
+        if not esik:
+            break
+    if len(gunler) < 4:
+        return URUNLER[urun]["evre"]
+    return [gunler[0]] + [max(1, b - a) for a, b in zip(gunler, gunler[1:])]
+
+
+def ekim_oncesi_eksik(hava, seri, sul, ekim, taw_m, zmax):
+    """İlkbahar/yaz ekiminde: ekim günü 0–zmax katmanının boş oranı (0–0,85). Önceki 120 gün için hava, uydu NDVI'sı
+    ve sulama kayıtlarıyla hesaplanır; dolu başladığı varsayılır (kış yağışlarından sonra)."""
+    if not 4 <= ekim.month <= 9:
+        return 0.0
+    taw, dr, yuzey, n_gun = taw_m * zmax, 0.0, 0.0, 0
+    for t, w in hava.items():
+        g = _tarih(t)
+        if not ekim - dt.timedelta(days=120) <= g < ekim:
+            continue
+        n_gun += 1
+        n = ndvi_gunluk(seri, g)
+        giren = (0.8 * w["p"] if w["p"] >= 3 else 0.0) + sul.get(t, 0.0)
+        yuzey = max(0.0, yuzey - giren)
+        if n is not None and n >= 0.3:  # yeşil bitki: kökleriyle su çeker
+            raw = 0.55 * taw
+            et = min(1.25 * n + 0.1, 1.2) * w["et0"] * (1.0 if dr <= raw else max(0.0, (taw - dr) / (taw - raw)))
+        else:  # çıplak toprak ya da anız: yalnızca üst katman kurur (en çok 25 mm)
+            et = min(0.3 * w["et0"], 25.0 - yuzey)
+            yuzey += et
+        dr = min(max(dr - giren + et, 0.0), taw)
+    return min(dr / taw, 0.85) if n_gun >= 60 else 0.0
 
 
 def kc_tablo(gun, u):
@@ -58,10 +104,11 @@ def bilanco(ozellik, hava, gozlemler, sulamalar, bugun, kuru_gunler=()):
     if not u or not ozellik.get("ekim"):
         return {"durum": "eksik"}
     ekim = _tarih(ozellik["ekim"])
+    u = {**u, "evre": evre_sureleri(ozellik["urun"], ekim, hava)}
     sezon = sum(u["evre"])
     hasat = _tarih(ozellik["hasat"]) if ozellik.get("hasat") else None
     if hasat is None or hasat <= ekim:  # eski sezonun hasadı: yeni ekimde dikkate alma
-        hasat = ekim + dt.timedelta(days=sezon + 10)
+        hasat = ekim + dt.timedelta(days=sezon + 25)
     if bugun < ekim:
         return {"durum": "sezon_disi", "neden": "ekilmedi"}
     if bugun > hasat:
@@ -89,7 +136,10 @@ def bilanco(ozellik, hava, gozlemler, sulamalar, bugun, kuru_gunler=()):
     seri = [(_tarih(o["t"]), o["ndvi"]) for o in gozlemler if o.get("ndvi") is not None]
     seri.sort()
 
-    dr, gunler, son_ndvi_kc = 0.0, [], None
+    zmax = u["kok"][1]
+    bos = ekim_oncesi_eksik(hava, seri, sul, ekim, taw_m, zmax)
+    zr_once = kok(0, u)
+    dr, alt, gunler, son_ndvi_kc = bos * taw_m * zr_once, bos * taw_m * (zmax - zr_once), [], None  # alt: kökün altındaki eksik
     for t, w in hava.items():
         g = _tarih(t)
         if g < ekim or g > hasat:
@@ -106,6 +156,9 @@ def bilanco(ozellik, hava, gozlemler, sulamalar, bugun, kuru_gunler=()):
             elif g > bugun and son_ndvi_kc is not None:
                 kc, kaynak = son_ndvi_kc, "uydu"
         zr = kok(gun, u)
+        if zr > zr_once and zmax > zr_once:  # kök derinleşti: yeni katman kendi eksiğiyle katılır
+            pay = alt * (zr - zr_once) / (zmax - zr_once)
+            dr, alt, zr_once = dr + pay, alt - pay, zr
         taw = taw_m * zr
         etc = kc * w["et0"]
         p = min(max(u["p"] + 0.04 * (5 - etc), 0.1), 0.8)
@@ -115,7 +168,10 @@ def bilanco(ozellik, hava, gozlemler, sulamalar, bugun, kuru_gunler=()):
         i = sul.get(t, 0.0) if not w["tahmin"] else 0.0
         ks = 1.0 if dr <= raw else max(0.0, (taw - dr) / max(0.1, taw - raw))
         eta = ks * etc
-        dr = min(max(dr - etkili - i + eta, 0.0), taw)
+        dr = dr - etkili - i + eta
+        if dr < 0:  # kök bölgesinden artan su alt katmanı doldurur
+            alt, dr = max(0.0, alt + dr), 0.0
+        dr = min(dr, taw)
         if t in kuru_gunler and not w["tahmin"]:
             dr = max(dr, raw)
         gunler.append({"t": t, "dr": round(dr, 1), "raw": round(raw, 1), "taw": round(taw, 1),
@@ -155,6 +211,8 @@ def bilanco(ozellik, hava, gozlemler, sulamalar, bugun, kuru_gunler=()):
         "taw": son["taw"],
         "doluluk": round(100 * (1 - son["dr"] / son["taw"])) if son["taw"] else None,
         "evre": son["evre"],
+        "evre_gun": u["evre"],
+        "ekimde_bos": round(100 * bos) if bos else None,
         "gun": (bugun - ekim).days,
         "kc": son["kc"],
         "kc_k": son["kc_k"],

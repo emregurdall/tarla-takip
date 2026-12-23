@@ -121,9 +121,18 @@ def gunluk(lat, lon, baslangic, bugun, onbellek):
         except Exception as e:  # arşiv gelmese de son 92 gün tahmin servisinden gelir
             log.warning("Arşiv hava verisi alınamadı (%s): %s", key, e)
     sonuc.update({t: {**v, "tahmin": False} for t, v in arsiv.items() if t >= baslangic.isoformat()})
-    yakin = _cek(TAHMIN, {"latitude": lat, "longitude": lon, "daily": ALANLAR, "past_days": 92,
-                          "forecast_days": 8, "timezone": "Europe/Istanbul",
-                          "hourly": "wind_speed_10m,wind_gusts_10m,precipitation"})
+    yedek = onbellek.setdefault("_son", {})
+    try:
+        yakin = _cek(TAHMIN, {"latitude": lat, "longitude": lon, "daily": ALANLAR, "past_days": 92,
+                              "forecast_days": 8, "timezone": "Europe/Istanbul",
+                              "hourly": "wind_speed_10m,wind_gusts_10m,precipitation"})
+        yedek[key] = {"z": dt.datetime.now(dt.timezone.utc).isoformat(timespec="minutes"), "v": yakin}
+    except Exception as e:  # servis kısa süre yanıt vermezse son alınan veri (en çok 24 saatlik) kullanılır
+        y = yedek.get(key)
+        if not y or _yas_saat(y["z"]) > 24:
+            raise
+        log.warning("Hava tahmini alınamadı (%s): %s; %.0f saat önceki veri kullanılıyor", key, e, _yas_saat(y["z"]))
+        yakin = {t: dict(v) for t, v in y["v"].items()}
     for t, v in yakin.items():
         if t < bugun.isoformat():
             v.pop("saat", None)
@@ -132,16 +141,21 @@ def gunluk(lat, lon, baslangic, bugun, onbellek):
     return dict(sorted(sonuc.items()))
 
 
+def _yas_saat(z):
+    return (dt.datetime.now(dt.timezone.utc) - dt.datetime.fromisoformat(z)).total_seconds() / 3600
+
+
 ENSEMBLE = "https://ensemble-api.open-meteo.com/v1/ensemble"
 ENSEMBLE_MODELLER = ("ecmwf_ifs025", "ecmwf_aifs025", "icon_seamless", "gfs_seamless")
 
 
-def yagis_olasiligi(lat, lon):
+def yagis_olasiligi(lat, lon, onbellek=None):
     """Çoklu tahmin (ensemble): her gün için ≥6 ve ≥10 mm yağış olasılığı (0–1) ve ortanca yağış.
+    "_2" ile bitenler o gün ve ertesi günün toplamı içindir. Servis yanıt vermezse son alınan (en çok 24 saatlik) sonuç.
 
     Dört ayrı hava modelinin (ECMWF IFS, ECMWF AIFS, ICON, GFS) toplam ~170 tahmin üyesi; her modelin
     olasılığı ayrı hesaplanıp ortalaması alınır (üye sayısı fazla olan model baskın olmasın diye).
-    Dönüş: {tarih: {"p6", "p10", "med", "n_model"}}
+    Dönüş: {tarih: {"p6", "p10", "med", "p6_2", "p10_2", "med_2", "n_model"}}
     """
     modeller = {}
     for m in ENSEMBLE_MODELLER:
@@ -166,5 +180,20 @@ def yagis_olasiligi(lat, lon):
             o["p6"].append(float(np.mean(s >= 6)))
             o["p10"].append(float(np.mean(s >= 10)))
             o["med"].append(float(np.median(s)))
-    return {t: {"p6": round(float(np.mean(o["p6"])), 2), "p10": round(float(np.mean(o["p10"])), 2),
-                "med": round(float(np.mean(o["med"])), 1), "n_model": len(o["p6"])} for t, o in out.items()}
+            iki = v[:, i] + (v[:, i + 1] if i + 1 < v.shape[1] else 0.0)
+            iki = iki[np.isfinite(iki)]
+            if len(iki) < 5:
+                iki = s
+            for ad, x in (("p6_2", np.mean(iki >= 6)), ("p10_2", np.mean(iki >= 10)), ("med_2", np.median(iki))):
+                o.setdefault(ad, []).append(float(x))
+    sonuc = {t: {**{k: round(float(np.mean(x)), 1 if k.startswith("med") else 2) for k, x in o.items()}, "n_model": len(o["p6"])}
+             for t, o in out.items()}
+    if onbellek is not None:
+        depo = onbellek.setdefault("_olas", {})
+        if sonuc:
+            depo[anahtar(lat, lon)] = {"z": dt.datetime.now(dt.timezone.utc).isoformat(timespec="minutes"), "v": sonuc}
+        else:
+            y = depo.get(anahtar(lat, lon))
+            if y and _yas_saat(y["z"]) <= 24:
+                return y["v"]
+    return sonuc

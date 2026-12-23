@@ -14,6 +14,11 @@ URUNLER = {
     "arpa": {"ad": "Arpa", "evre": [25, 130, 40, 25], "kc": [0.60, 1.15, 0.25], "kok": [0.30, 1.10], "p": 0.55},
 }
 
+# Dönem sınırları, sıcaklık toplamı (°C·gün, ekimden itibaren; tahıl taban 0, mısır taban 10 / üst 30):
+# [gelişme başı, orta (tam örtü) başı, olgunlaşma başı, sezon sonu]. Bu tarlaların 2022–2026 arası ekim tarihi bilinen
+# 48 sezonunun uydu eğrisinden ayarlandı (yukarıdaki gün sayıları yalnızca sıcaklık hesabı yapılamazsa kullanılır).
+EVRE_GDD = {"bugday": [350, 1000, 1650, 2250], "arpa": [350, 950, 1550, 2150], "misir": [250, 700, 1400, 1800]}
+
 # Toprağın metre başına tutabildiği kullanılabilir su (mm/m)
 TOPRAK = {
     "kumlu": {"ad": "Kumlu", "su": 70},
@@ -33,6 +38,7 @@ YAKIN_GUN = 3          # bu kadar gün içinde sulama gerekecekse "yakın"
 IZLE_GUN = 7           # bu kadar gün içinde gerekecekse "izle"
 NDVI_DUSUS = 0.08      # iki temiz görüntü arası bu kadar düşüş uyarı verir
 NDMI_DUSUS = 0.08
+NDMI_MIN_NDVI = 0.50   # bundan seyrek örtüde NDMI yaprağı değil toprak yüzeyini gösterir
 ZAYIF_ORAN = 0.15      # tarlanın bu oranı zayıfsa uyarı verir
 TEMIZ_ORAN = 0.60      # tarlanın en az bu kadarı bulutsuz olmalı
 

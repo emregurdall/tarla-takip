@@ -1,7 +1,8 @@
 """Telegram botu: düğmelerle gübre ve sulama kaydı, durum ve haftalık gübre listesi.
 
-GitHub Actions'ta her saat başı (10:00–18:00) başlar ve yaklaşık 57 dakika mesaj bekler, yani bu saatlerde
-mesajlara hemen cevap verir. Saat dışında yazılanlar ertesi sabah 10:00'da işlenir.
+GitHub Actions'ta sabah başlar, 19:00'a kadar arka arkaya iki-üç uzun çalışmayla mesaj bekler ve hemen cevap verir.
+Saat dışında yazılanlar ertesi sabah işlenir. 10:00–18:00 arası her saat başı hesaplamayı (guncelle.yml) da başlatır:
+GitHub'ın kendi zamanlayıcısı 40–80 dakika geç kalabiliyor.
 Kayıtlar docs/sonuc/tg_gubreler.json ve tg_sulamalar.json'a yazılır, depoya gönderilir ve hesaplama
 (guncelle.yml) yeniden başlatılır.
 
@@ -29,7 +30,8 @@ KOK = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 VERI = os.path.join(KOK, "docs", "veri")
 SONUC = os.path.join(KOK, "docs", "sonuc")
 TZ = ZoneInfo("Europe/Istanbul")
-SURE = int(os.environ.get("BOT_SURE", 57 * 60))
+SURE = int(os.environ.get("BOT_SURE", 330 * 60))  # en çok 5,5 saat (GitHub sınırı 6 saat)
+BITIS_SAAT = 19
 
 GUBRE_SIRA = ["ure", "amonyum_sulfat", "amonyum_nitrat", "can", "map", "dap", "g202000", "g151515",
               "potasyum_sulfat", "potasyum_nitrat", "cinko_sulfat", "borik_asit"]
@@ -92,10 +94,18 @@ class Bot:
         self.bekleyen = {}
         self.son_cekme = 0
         self.tetik_zamani = None
+        self.saatlik = None  # hesaplamanın en son denetlendiği saat
+        self.kod = self.kod_surumu()
 
     # ---------- depo ----------
     def git(self, *args):
         return subprocess.run(["git", *args], cwd=KOK, check=True, capture_output=True, text=True)
+
+    def kod_surumu(self):
+        try:
+            return self.git("rev-parse", "HEAD:islem").stdout.strip()
+        except Exception:
+            return None
 
     def tazele(self, zorla=False):
         if not zorla and time.time() - self.son_cekme < 30:
@@ -104,6 +114,7 @@ class Bot:
             self.git("pull", "-q", "--rebase", "origin", "main")
         except Exception as e:
             log.warning("git pull: %s", getattr(e, "stderr", e))
+            subprocess.run(["git", "rebase", "--abort"], cwd=KOK, capture_output=True)  # yarım kalan birleştirme her şeyi kilitler
         self.son_cekme = time.time()
 
     def gonder_depo(self, dosyalar, mesaj):
@@ -120,14 +131,24 @@ class Bot:
                 self.git("pull", "-q", "--rebase", "origin", "main")
         raise RuntimeError("Depoya gönderilemedi")
 
-    def tetikle(self):
+    def saat_basi(self):
+        """10:00–18:59 arası her saat bir kez: o saat içinde hesaplama yapılmadıysa başlat."""
+        simdi = dt.datetime.now(TZ)
+        if not 10 <= simdi.hour < BITIS_SAAT or self.saatlik == simdi.hour:
+            return
+        self.saatlik = simdi.hour
+        self.tazele(zorla=True)
+        if self.hesap()[0].get("guncelleme", "")[:13] != simdi.strftime("%Y-%m-%dT%H"):
+            self.tetikle()
+
+    def tetikle(self, akis="guncelle.yml"):
         if not (self.repo and self.gh_token):
             return
         try:
-            r = requests.post(f"https://api.github.com/repos/{self.repo}/actions/workflows/guncelle.yml/dispatches",
+            r = requests.post(f"https://api.github.com/repos/{self.repo}/actions/workflows/{akis}/dispatches",
                               headers={"Authorization": f"Bearer {self.gh_token}", "Accept": "application/vnd.github+json"},
                               json={"ref": "main"}, timeout=30)
-            log.info("Hesaplama tetiklendi: %s", r.status_code)
+            log.info("%s tetiklendi: %s", akis, r.status_code)
         except Exception as e:
             log.warning("Hesaplama tetiklenemedi: %s", e)
 
@@ -573,7 +594,12 @@ class Bot:
                 self.gonder_depo([os.path.join(SONUC, "bot_durum.json")], "Bot: düğme duyurusu")
             except Exception as e:
                 log.warning("Duyuru gönderilemedi: %s", e)
+        simdi = dt.datetime.now(TZ)
+        gun_sonu = simdi.replace(hour=BITIS_SAAT, minute=0, second=0, microsecond=0).timestamp()
         bitis = time.time() + sure
+        if "BOT_SURE" not in os.environ:
+            bitis = max(min(bitis, gun_sonu), time.time() + 60)  # 19:00'dan sonra başladıysa bekleyenleri işleyip çık
+        yenile = False
         offset = 0
         while time.time() < bitis:
             bekle = int(max(1, min(50, bitis - time.time())))
@@ -595,6 +621,11 @@ class Bot:
                             telegram.gonder(self.token, cid, "⚠️ Bir hata oldu, kayıt yapılamadı. Biraz sonra tekrar dene.")
                         except Exception:
                             pass
+            self.saat_basi()
+            if self.kod and self.kod_surumu() != self.kod and not self.bekleyen:
+                log.info("Program güncellendi; bot yeni sürümle yeniden başlıyor")
+                yenile = True
+                break
             if self.tetik_zamani and time.time() >= self.tetik_zamani:
                 self.tetik_zamani = None
                 self.tetikle()
@@ -605,6 +636,8 @@ class Bot:
                 pass
         if self.tetik_zamani:
             self.tetikle()
+        if yenile or (time.time() < gun_sonu - 300 and "BOT_SURE" not in os.environ):  # gün bitmeden süre dolduysa devam et
+            self.tetikle("bot.yml")
 
 
 def main():

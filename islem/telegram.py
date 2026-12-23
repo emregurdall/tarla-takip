@@ -17,8 +17,25 @@ def _cagir(token, yontem, _sure=30, **params):
     return d["result"]
 
 
+def parcala(metin, sinir=3900):
+    """Uzun mesajı satır sonlarından böler (HTML etiketi ortadan kesilirse Telegram mesajı reddeder)."""
+    parcalar, simdi = [], ""
+    for satir in metin.split("\n"):
+        while len(satir) > sinir:  # tek satır bu kadar uzunsa etiketleri atıp böl
+            satir = re.sub(r"<[^>]+>", "", satir)
+            if len(satir) > sinir:
+                parcalar += [x for x in (simdi, satir[:sinir]) if x]
+                simdi, satir = "", satir[sinir:]
+        if simdi and len(simdi) + 1 + len(satir) > sinir:
+            parcalar.append(simdi)
+            simdi = satir
+        else:
+            simdi = f"{simdi}\n{satir}" if simdi else satir
+    return [x for x in parcalar + [simdi] if x.strip()]
+
+
 def gonder(token, chat_id, metin, klavye=None):
-    parcalar = [metin[i:i + 3900] for i in range(0, len(metin), 3900)]
+    parcalar = parcala(metin)
     for k, parca in enumerate(parcalar):
         ek = {"reply_markup": klavye} if klavye and k == len(parcalar) - 1 else {}
         _cagir(token, "sendMessage", chat_id=chat_id, text=parca, parse_mode="HTML",
@@ -27,7 +44,7 @@ def gonder(token, chat_id, metin, klavye=None):
 
 def duzenle(token, chat_id, mesaj_id, metin, klavye=None):
     try:
-        _cagir(token, "editMessageText", chat_id=chat_id, message_id=mesaj_id, text=metin[:3900], parse_mode="HTML",
+        _cagir(token, "editMessageText", chat_id=chat_id, message_id=mesaj_id, text=parcala(metin)[0], parse_mode="HTML",
                disable_web_page_preview=True, reply_markup=klavye or {"inline_keyboard": []})
     except RuntimeError as e:
         if "not modified" not in str(e):

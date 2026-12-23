@@ -8,7 +8,7 @@ Sentinel-2 uydu görüntüleriyle tarlaların NDVI (yeşillik), NDRE (klorofil) 
 
 ## Nasıl karar veriyor?
 
-1. **Su bilançosu (erken uyarı).** Ekim günü toprak dolu kabul edilir. Her gün bitkinin tükettiği su (hava durumundan referans buharlaşma × bitki katsayısı) eklenir, yağış ve senin girdiğin sulamalar düşülür. Eksik, bitkinin zorlanmadan alabileceği suyu (FAO-56 "RAW") geçince **sulama zamanı** olur. Önümüzdeki 7 günün hava tahminiyle **kaç gün kaldığı** önceden hesaplanır.
+1. **Su bilançosu (erken uyarı).** Sonbahar ekiminde toprak dolu kabul edilir; ilkbahar/yaz ekiminde önceki 120 günün hesabından ne kadar kuru olduğu bulunur. Bitki dönemleri sıcaklık toplamına göre belirlenir. Her gün bitkinin tükettiği su (hava durumundan referans buharlaşma × bitki katsayısı) eklenir, yağış ve senin girdiğin sulamalar düşülür. Eksik, bitkinin zorlanmadan alabileceği suyu (FAO-56 "RAW") geçince **sulama zamanı** olur. Önümüzdeki 7 günün hava tahminiyle **kaç gün kaldığı** önceden hesaplanır.
 2. **Uydu.** Her bulutsuz geçişte tarlanın NDVI ve NDMI haritası çıkar. Bitki katsayısı mümkünse uydudaki gerçek yeşillikten alınır, yani hesap senin tarlana göre ayarlanır. Şunlar ayrıca uyarı verir:
    - NDVI'nın kısa sürede düşmesi
    - Yeşillik yerindeyken NDMI'nın düşmesi (su stresinin erken işareti)
@@ -59,7 +59,7 @@ Her saat, ekili her buğday, arpa ve mısır tarlası için bu haftanın gübres
 - **Uydu ayarı:** Klorofil (NDRE) aynı dönemdeki komşu tarlalardan belirgin düşükse azot %15 artar; danelik arpa sapa kalkmada çok sıksa (NDVI ≥ 0,80) %20 azalır.
 - **Kayıt:** Sitede "Önerilen gübreyi verdim" ya da "+ Gübre kaydet". Telegram'da 🧪 Gübre kaydet düğmesi: tarla → gübre → miktar → gün (ya da yazarak `gübre 70lik tamam`, `gübre Evin Önü üre 13 dün`). Fazla verilen azot bir sonraki döneme sayılır; penceresi kaçan dönemin azotunun bir kısmı sonrakine eklenir.
 - **Bildirim:** Pazartesi haftalık liste; öneri her değiştiğinde güncelleme (senin kaydın yüzünden değişirse mesaj yok); uygulama günü hatırlatma. Otomatik bildirimler yalnızca 10:00–19:00 arası gider. Telegram'da 📅 Bu hafta gübre ile istediğin an.
-- **Telegram botu:** `.github/workflows/bot.yml` her saat başı (10:00–18:00) başlar ve ~57 dakika mesaj bekler; bu saatlerde düğmelere hemen cevap verir. Kayıtları `docs/sonuc/tg_gubreler.json` ve `tg_sulamalar.json`'a yazar ve hesaplamayı yeniden başlatır.
+- **Telegram botu:** `.github/workflows/bot.yml` sabah başlar, 19:00'a kadar kesintisiz mesaj bekler ve hemen cevap verir; 10:00–18:00 arası her saat başı hesaplamayı da başlatır. Kayıtları `docs/sonuc/tg_gubreler.json` ve `tg_sulamalar.json`'a yazar ve hesaplamayı yeniden başlatır.
 - **Damlada karıştırma ve tanklar:** Aynı sulamada verilecek gübreler, birbirini çöktürmüyorsa (kalsiyum–sülfat, kalsiyum–fosfat, fosfat–çinko çifti yoksa) birlikte önerilir ve nedeni yazılır; çöktürenler ayrı sulamaya alınır (`islem/gubre_karisim.py`). 3 × 1 ton tank: Tank 1 azot (üre, amonyum sülfat, amonyum nitrat), Tank 2 potasyum–fosfor (potasyum sülfat, MAP, potasyum nitrat), Tank 3 mikro besin (çinko sülfat, borik asit). Her tank için gübre kg'ı, su litresi ve çözme sırası verilir; bir tank tek dolumda yetmezse fazlası boş tanka ya da 4 gün sonraki sulamaya kalır. Tarla bilgilerine sektör debisi, sektör sayısı ve enjeksiyon debisi girilirse enjeksiyon süresi, sulama suyundaki derişim ve verilen su (mm) da hesaplanır.
 - **Fosfor (MAP):** Sulama suyu analizi gelene kadar damladan verilmez (`islem/gubre_ayar.py` içinde `SU_ANALIZI_VAR`).
 
@@ -74,7 +74,8 @@ Tarlanın tamamında NDRE önceki bulutsuz görüntüye göre 0,05 düşerse ve 
 ## Ek veri kaynakları
 
 - **Landsat NDVI:** Landsat ısıl görüntüleriyle gelen kırmızı/yakın kızılötesi bantlardan NDVI ve NDMI; Sentinel-2'nin ±3 gün içinde bulutsuz görüntüsü yoksa boşluğu doldurur. Aynı gün (±1) çiftlerinden Landsat–Sentinel sapması hesaplanıp düzeltilir. Su hesabında (bitki katsayısı) kullanılır, uyarılarda kullanılmaz; grafikte içi boş eşkenar dörtgen.
-- **Yağış olasılığı:** Open-Meteo çoklu tahmin (ECMWF IFS, ECMWF AIFS, ICON, GFS; ~170 üye). Her modelin olasılığı ayrı hesaplanıp ortalanır. Gübre gün seçiminde yağış günü = eşiği (6/10 mm) geçme olasılığı ≥ %50.
+- **Yağış olasılığı:** Open-Meteo çoklu tahmin (ECMWF IFS, ECMWF AIFS, ICON, GFS; ~170 üye). Her modelin olasılığı ayrı hesaplanıp ortalanır. Gübre gün seçiminde ölçüt, o gün ile ertesi günün toplam yağışının eşiği (6/10 mm) geçme olasılığının ≥ %50 olması (verilmiş öneri %40 altına inince geri alınır).
+- **Veri kaynağı denetimi:** Bir kaynak uzun süre alınamazsa sitede ve Telegram'da haber verilir. Kod değişince `test/birim_test.py` otomatik çalışır.
 - **NASA ECOSTRESS (70 m):** Uzay İstasyonu ısıl kamerası; yalnız yerel 09–17 gündüz geçişleri. Tarla yüzey sıcaklığı, hava farkı ve aynı geçişte yeşil (NDVI ≥ 0,5) komşu tarlalara göre fark. Susuzluk değerlendirmesinde ısıl gösterge: Landsat ya da ECOSTRESS hangisi daha yeniyse. Komşulara göre +3 °C (ya da hava farkı ≥4 °C ve komşulara göre +1,5 °C) stres.
 - **NASA GPM IMERG:** ≈10 km uydu yağışı (Late, yoksa Early). Geçmiş günlerde su hesabındaki yağış = hava modeli ile uydu yağışının ortalaması.
 - **Yağış sorusu:** Son 7 günde bir gün model ile uydu yağışı en az 15 mm ve 3 kat farklıysa bot düğmelerle sorar (çok / az / arada / bilmiyorum / mm yaz). Cevap o günün yağışını belirler (`docs/sonuc/tg_yagis.json`).
