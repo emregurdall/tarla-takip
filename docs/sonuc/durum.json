@@ -756,7 +756,8 @@
  },
  "gonderilen": {
   "tmxlln9oc|geride": "2026-12-22",
-  "tmxlrz3jo|geride": "2026-12-22"
+  "tmxlrz3jo|geride": "2026-12-22",
+  "tmxllr3zn|ekim_sor": "2026-12-23"
  },
  "tg_offset": 442296896,
  "chat_id": 1728618867,
@@ -1073,13 +1074,15 @@
     "t": "2026-12-22"
    },
    "tmxlrz3jo": {
-    "imza": "bekle||ure:13.0",
+    "imza": "uygula|2026-12-24|ure:13.0",
     "kayit": 0,
-    "t": "2026-12-21"
+    "t": "2026-12-23"
    }
   },
   "hafta": "2026-52",
-  "hatirlatilan": {}
+  "hatirlatilan": {
+   "tmxllkfot": "2026-12-23"
+  }
  },
  "ecostress": {
   "granuller": [
@@ -1094,11 +1097,12 @@
  ],
  "toprak_soruldu": {},
  "kaynak": {
-  "sentinel": "2026-12-23T09:25+03:00",
-  "landsat": "2026-12-23T09:25+03:00",
-  "ecostress": "2026-12-23T09:25+03:00",
-  "hava": "2026-12-23T09:25+03:00",
-  "imerg": "2026-12-23T09:25+03:00",
-  "olasilik": "2026-12-23T09:25+03:00"
- }
+  "sentinel": "2026-12-23T10:01+03:00",
+  "landsat": "2026-12-23T10:01+03:00",
+  "ecostress": "2026-12-23T10:01+03:00",
+  "hava": "2026-12-23T10:01+03:00",
+  "imerg": "2026-12-23T10:01+03:00",
+  "olasilik": "2026-12-23T10:01+03:00"
+ },
+ "kaynak_haber": {}
 }
