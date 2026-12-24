@@ -428,11 +428,11 @@ function hareket(){ // tarla sayfasındaki küçük harita sayfayı kaydırırke
   const kilit = mobil() && S.gor==='tarla';
   for(const h of ['dragging','touchZoom','doubleClickZoom','scrollWheelZoom']) harita[h]?.[kilit?'disable':'enable']();
 }
-// Uydu resmi: 10 m'lik karelerden kenarları net eş değer bölgeleri çizilir, tarlanın gerçek sınırına göre kesilir (yalnızca görünüm; hesaplar ham değerle)
-const RESIM = new Map(), SIGMA=3, CIZGI=.86;
+// Uydu resmi: 10 m'lik karelerin kenarları yumuşatılır, tarlanın gerçek sınırına göre kesilir (yalnızca görünüm; hesaplar ham değerle)
+const RESIM = new Map(), SIGMA=.8; // kare köşeleri yumuşar, kare dokusu kalır (kullanıcının seçtiği görünüm)
 const onalti = c => [1,3,5].map(i=>parseInt(c.slice(i,i+2),16));
-// PNG'deki renkten ölçülen değere dönüş: her katmanın çizildiği renkler, gösterileceği renkler ve bölge aralığı
-const KAT_R = {ndvi:[NDVI_ESKI, NDVI_R, .04], ndre:[NDRE_R, NDRE_R, .03], ndmi:[NDMI_R, NDMI_R, .04], fark:[FARK_R, FARK_R, .04], isil:[TVDI_R, TVDI_R, .05]};
+// PNG'deki renkten ölçülen değere dönüş: her katmanın çizildiği ve gösterileceği renkler
+const KAT_R = {ndvi:[NDVI_ESKI, NDVI_R], ndre:[NDRE_R, NDRE_R], ndmi:[NDMI_R, NDMI_R], fark:[FARK_R, FARK_R], isil:[TVDI_R, TVDI_R]};
 const enAz = r => r[0][0], enCok = r => r.at(-1)[0];
 function renkTablosu(r, n=512){ const a=enAz(r), b=enCok(r); return Array.from({length:n}, (_,i)=>{ const v=a+i/(n-1)*(b-a); let k=1; while(k<r.length-1 && r[k][0]<v) k++;
   const [p,cp]=r[k-1],[q,cq]=r[k], f=Math.min(1,Math.max(0,(v-p)/(q-p))), x=onalti(cp), y=onalti(cq); return x.map((c,m)=>c+(y[m]-c)*f) }) }
@@ -466,11 +466,6 @@ function kenarAt(A, p, W, H){ // en dıştaki ~10 m'ye yol ve ağaç karışır 
     kontrol: for(let v=-3;v<=3;v++) for(let u=-4;u<=4;u++){ const X=x+u, Y=y+v; if(X<0||Y<0||X>=W||Y>=H||!A[Y*W+X]&&p[(Y*W+X)*4+3]<20){ at.push(i); break kontrol } } }
   if(at.length<dolu*.5) for(const i of at) A[i]=0; // dar tarlada dokunma
 }
-function cizgiler(q, B, w, h){ // bölge kenarlarına ince koyu çizgi
-  const r=Math.max(1,Math.round(Math.max(w,h)/700));
-  for(let y=0;y<h-r;y++) for(let x=0;x<w-r;x++){ const i=y*w+x, b=B[i]; if(b===-999) continue;
-    const s=B[i+r], a=B[i+w*r]; if((s!==b&&s!==-999)||(a!==b&&a!==-999)){ const e=i*4; q[e]*=CIZGI; q[e+1]*=CIZGI; q[e+2]*=CIZGI } }
-}
 function uyduResmi(t, o, katman){
   const yol=`sonuc/img/${encodeURIComponent(t.id)}/${o.t}_${katman}.png`, anahtar=yol+JSON.stringify(t.f.geometry).length;
   if(!RESIM.has(anahtar)) RESIM.set(anahtar, new Promise((tamam, hata)=>{
@@ -484,22 +479,21 @@ function uyduResmi(t, o, katman){
         const v=degereCevir(katman,p[e],p[e+1],p[e+2]); if(v!=null){ V[i]=v; A[i]=1 } }
       if(katman!=='isil') kenarAt(A,p,W,H);
       doldur(V,A,W,H);
-      const [D1,A1]=bulaniklastir(V,A,W,H,katman==='isil'?5:SIGMA), F=D1.map((v,i)=>v/A1[i]);
+      const [D1,A1]=bulaniklastir(V,A,W,H,katman==='isil'?SIGMA*3:SIGMA), F=D1.map((v,i)=>v/A1[i]);
       const OZVAR=OZEL.some(v=>v);
-      const kay=katman==='fark'?.5:0; // değişimde orta bölge sıfırın iki yanı: önemsiz oynama renksiz kalır
       const [OB,OA]=OZVAR?bulaniklastir(Float32Array.from(OZEL,v=>v===1?1:0),A,W,H,2):[], [OS]=OZVAR?bulaniklastir(Float32Array.from(OZEL,v=>v===2?1:0),A,W,H,1.5):[];
-      // büyüt ve değeri bölgelere ayır: kenarları net eş değer bölgeleri
+      // büyüt ve renklendir
       const kat=Math.min(10, Math.max(3, Math.round(1100/Math.max(W,H)))), b=document.createElement('canvas'); b.width=W*kat; b.height=H*kat;
-      const [,R,ADIM]=KAT_R[katman], T=renkTablosu(R), a0=enAz(R), a1=enCok(R), ara=document.createElement('canvas'); ara.width=b.width; ara.height=b.height;
-      const y2=ara.getContext('2d'), im2=y2.createImageData(b.width,b.height), q=im2.data, B2=new Int16Array(b.width*b.height).fill(-999);
+      const [,R]=KAT_R[katman], T=renkTablosu(R), a0=enAz(R), a1=enCok(R), ara=document.createElement('canvas'); ara.width=b.width; ara.height=b.height;
+      const y2=ara.getContext('2d'), im2=y2.createImageData(b.width,b.height), q=im2.data;
       for(let Y=0;Y<b.height;Y++){ const fy=Math.min(H-1,Math.max(0,(Y+.5)/kat-.5)), y0=Math.min(H-2,fy|0), ty=fy-y0;
         for(let X=0;X<b.width;X++){ const fx=Math.min(W-1,Math.max(0,(X+.5)/kat-.5)), x0=Math.min(W-2,fx|0), tx=fx-x0, i=y0*W+x0;
           const v=(F[i]*(1-tx)+F[i+1]*tx)*(1-ty)+(F[i+W]*(1-tx)+F[i+W+1]*tx)*ty; if(v!==v) continue;
           const e=(Y*b.width+X)*4, ort=M=>(M[i]*(1-tx)+M[i+1]*tx)*(1-ty)+(M[i+W]*(1-tx)+M[i+W+1]*tx)*ty, esik=OZVAR?ort(OA)*.5:0, oz=OZVAR?(ort(OS)>esik*.55?2:ort(OB)>esik?1:0):0;
           if(oz){ const c=oz===2?[40,110,230]:[150,150,150]; q[e]=c[0]; q[e+1]=c[1]; q[e+2]=c[2]; q[e+3]=oz===2?235:190; continue }
-          const k=Math.floor(v/ADIM+kay), kk=(k+.5-kay)*ADIM, c=T[Math.min(T.length-1,Math.max(0,Math.round((kk-a0)/(a1-a0)*(T.length-1))))];
-          B2[Y*b.width+X]=k; q[e]=c[0]; q[e+1]=c[1]; q[e+2]=c[2]; q[e+3]=255 } }
-      cizgiler(q,B2,b.width,b.height);
+          const c=T[Math.min(T.length-1,Math.max(0,Math.round((v-a0)/(a1-a0)*(T.length-1))))];
+          q[e]=c[0]; q[e+1]=c[1]; q[e+2]=c[2]; q[e+3]=255 } }
+      
       y2.putImageData(im2,0,0);
       const x=b.getContext('2d');
       const [[gy,bt],[kz,dg]]=o.sinir; // resim enlem-boylamda doğrusal
