@@ -7,7 +7,7 @@
   "ekim": "2026-11-21",
   "hasat": null,
   "bitti": false,
-  "gun": 32,
+  "gun": 33,
   "dekar": 194.3,
   "sulama": "salma",
   "donem": "2027-kis",
@@ -30,13 +30,13 @@
   },
   "gecmis_ndvi": {
    "n": 6,
-   "ort": 0.243
+   "ort": 0.251
   },
   "su": {
    "yagis": 100,
    "sulama": 0,
    "sulama_n": 0,
-   "tuketim": 30,
+   "tuketim": 31,
    "stres_gun": 0,
    "stres_ilk": null
   },
@@ -63,7 +63,7 @@
   "ekim": "2026-12-09",
   "hasat": null,
   "bitti": false,
-  "gun": 14,
+  "gun": 15,
   "dekar": 71.7,
   "sulama": "damla",
   "donem": "2027-kis",
@@ -82,13 +82,13 @@
   },
   "gecmis_ndvi": {
    "n": 5,
-   "ort": 0.175
+   "ort": 0.177
   },
   "su": {
    "yagis": 98,
    "sulama": 0,
    "sulama_n": 0,
-   "tuketim": 11,
+   "tuketim": 12,
    "stres_gun": 0,
    "stres_ilk": null
   },
@@ -115,7 +115,7 @@
   "ekim": "2026-11-17",
   "hasat": null,
   "bitti": false,
-  "gun": 36,
+  "gun": 37,
   "dekar": 113.5,
   "sulama": "salma",
   "donem": "2027-kis",
@@ -140,13 +140,13 @@
   },
   "gecmis_ndvi": {
    "n": 6,
-   "ort": 0.36
+   "ort": 0.367
   },
   "su": {
    "yagis": 107,
    "sulama": 0,
    "sulama_n": 0,
-   "tuketim": 36,
+   "tuketim": 37,
    "stres_gun": 0,
    "stres_ilk": null
   },
@@ -173,7 +173,7 @@
   "ekim": "2026-11-19",
   "hasat": null,
   "bitti": false,
-  "gun": 34,
+  "gun": 35,
   "dekar": 185.9,
   "sulama": "salma",
   "donem": "2027-kis",
@@ -196,7 +196,7 @@
   },
   "gecmis_ndvi": {
    "n": 7,
-   "ort": 0.29
+   "ort": 0.294
   },
   "su": {
    "yagis": 100,
@@ -229,7 +229,7 @@
   "ekim": "2026-11-22",
   "hasat": null,
   "bitti": false,
-  "gun": 31,
+  "gun": 32,
   "dekar": 74.9,
   "sulama": "salma",
   "donem": "2027-kis",
@@ -255,7 +255,7 @@
    "yagis": 99,
    "sulama": 0,
    "sulama_n": 0,
-   "tuketim": 30,
+   "tuketim": 31,
    "stres_gun": 0,
    "stres_ilk": null
   },
@@ -282,7 +282,7 @@
   "ekim": "2026-11-20",
   "hasat": null,
   "bitti": false,
-  "gun": 33,
+  "gun": 34,
   "dekar": 11.2,
   "sulama": "salma",
   "donem": "2027-kis",
@@ -304,13 +304,13 @@
   },
   "gecmis_ndvi": {
    "n": 7,
-   "ort": 0.395
+   "ort": 0.398
   },
   "su": {
    "yagis": 95,
    "sulama": 0,
    "sulama_n": 0,
-   "tuketim": 38,
+   "tuketim": 39,
    "stres_gun": 0,
    "stres_ilk": null
   },
