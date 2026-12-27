@@ -5,7 +5,7 @@ import sys
 from unittest import mock
 
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
-from islem import gubre, hava, karne, su, telegram, yorum  # noqa: E402
+from islem import gubre, hava, karne, su, telegram, yaprak, yorum  # noqa: E402
 from islem.ayarlar import URUNLER  # noqa: E402
 
 G = dt.timedelta(days=1)
@@ -126,6 +126,47 @@ def test_gubre_yagis():
     assert karar(0.45)["karar"] == "bekle"
     assert karar(0.45, "uygula|2026-12-24|ure:13.0").get("gun") == "2026-12-24"
     assert karar(0.35, "uygula|2026-12-24|ure:13.0")["karar"] == "bekle"
+    # yağış bugün başlıyor: geç kalındığı söylenir, "olası değil" denmez
+    h = iklim(ekim, 41, bugun)
+    for t in h:
+        if t >= bugun.isoformat():
+            h[t]["olas"] = {"p6": 0, "p10": 0, "med": 0, "p6_2": 0, "p10_2": 0, "med_2": 0}
+    h[bugun.isoformat()]["olas"].update(p6=0.9, med=12, p10=0.9, p10_2=0.92, p6_2=0.95, med_2=16)
+    b = gubre.hesapla({"ad": "T"}, p, h, [], None, [], [], 100, bugun, 12)["bu_hafta"]
+    assert b["karar"] == "bekle" and "zaman kalmadı" in b["neden"] and "%92" not in b["neden"], b["neden"]
+
+
+def test_yaprak():
+    """Örnek zamanı, bildirimlerin bir kez gitmesi, sonucun sapa kalkma dozuna etkisi."""
+    ekim = dt.date(2026, 11, 20)
+    def calis(bugun, kayit=(), urun="bugday", amac="silaj", gubreler=()):
+        p = {"urun": urun, "ekim": ekim.isoformat(), "sulama": "salma", "toprak": "tinli", "amac": amac}
+        g = gubre.hesapla({"ad": "T", "id": "a"}, p, iklim(ekim, (bugun - ekim).days + 8, bugun), [], None, list(gubreler), [], 100, bugun, 9, (), "", list(kayit))
+        return p, g, yaprak.durum("a", p, g["evreler"], g["adimlar"], list(kayit), bugun)[0]
+    ilk = [{"alan": "a", "t": "2026-12-24", "urun": "ure", "kg": 13}]
+    _, g, y = calis(dt.date(2027, 1, 5), gubreler=ilk)
+    z = dt.date.fromisoformat(next(e["t"] for e in g["evreler"] if e["k"] == "z30"))
+    gd, gorulen = {}, []
+    for k in range(-30, 30):  # günlük çalıştır: her haber bir kez
+        b = z + k * G
+        kay = [{"alan": "a", "t": z.isoformat(), "donem": "sapa", "secim": "alindi"}] if k >= 0 else []
+        _, _, y = calis(b, kay, gubreler=ilk)
+        for m, kl, an in yaprak.bildirim([("a", "Tarla & 1", ekim.isoformat(), [y])], gd, b, lambda s: s.replace("&", "&amp;")):
+            gorulen.append((an[0].split("|")[-1], k)); gd.update({x: b.isoformat() for x in an})
+            assert "&amp;" in m and all(len(d["callback_data"]) <= 64 for s in (kl or {}).get("inline_keyboard", []) for d in s)
+    assert [x for x, _ in gorulen] == ["hazirlik", "zaman", "sonuc"], gorulen
+    def doz(n, gun=0, **k):
+        r = [{"alan": "a", "t": (z + gun * G).isoformat(), "donem": "sapa", "deger": {"N": n, "P": 0.2, "S": 0.2}}]
+        _, g, y = calis(z + max(gun, 0) * G + 3 * G, r, gubreler=ilk, **k)
+        return next(a["n_plan"] for a in g["adimlar"] if a["ad"].startswith("Sapa")), y
+    plan = 6.9
+    assert abs(doz(3.0)[0] - plan) < 0.35 and doz(4.6)[0] < 0.5 * plan and plan < doz(2.5)[0] <= 1.31 * plan
+    assert abs(doz(4.6, -20)[0] - plan) < 0.2 and "uzak" in doz(4.6, -20)[1]["yorum"][0]  # erken örnek doza çevrilmez
+    y = doz(3.2)[1]
+    assert {x["b"]: x["durum"] for x in y["degerler"]} == {"N": "sinirda", "P": "sinirda", "S": "yeterli"} and "fosfor" in " ".join(y["yorum"])
+    assert doz(3.0, urun="arpa", amac="dane")[0] <= 0.75 * plan + 0.1  # danelik arpada artış yok
+    # başka sezonun kaydı karışmaz
+    assert yaprak.sezon_kayitlari([{"alan": "a", "t": "2026-03-01", "donem": "sapa", "deger": {"N": 5}}], "a", {"ekim": ekim.isoformat()}) == []
 
 
 def test_karne():

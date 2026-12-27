@@ -536,6 +536,21 @@ class Bot:
             if not a:
                 return goster("Bu tarla bulunamadı.")
             return goster(self.toprak_kaydet(a, p[2], p[3] if len(p) > 3 else None, bugun, uid))
+        if p[0] == "l":  # yaprak örneği: l:<alan>:<dönem>:<a|y>
+            a = self.alan(p[1])
+            if not a:
+                return goster("Bu tarla bulunamadı.")
+            alindi = p[3] == "a"
+            self.kayit_ekle("tg_yaprak.json", [{"alan": a["id"], "t": bugun.isoformat(), "donem": p[2], "secim": "alindi" if alindi else "yok",
+                                                "kaynak": "telegram", "u": uid}], f"Telegram: {a['ad']} yaprak örneği")
+            # mesajda başka tarlalar da olabilir: yalnızca cevaplanan tarlanın düğmelerini kaldır
+            msg = q.get("message") or {}
+            kalan = [s for s in (msg.get("reply_markup") or {}).get("inline_keyboard", [])
+                     if not any((d.get("callback_data") or "").startswith(f"l:{a['id']}:{p[2]}:") for d in s)]
+            telegram.duzenle(self.token, cid, mid, kacis(msg.get("text") or "🍃 Yaprak örneği"), {"inline_keyboard": kalan})
+            return telegram.gonder(self.token, cid, f"✅ <b>{kacis(a['ad'])}</b>: " + (
+                "örnek alındı. Sonuç gelince sitede Kaydet → Yaprak analizi bölümünden gir; gübre dozu ona göre ayarlanır."
+                if alindi else "bu dönem için yaprak analizi hatırlatması kapatıldı."))
         if p[0] == "y":  # yağış sorusu: y:<tarih>:<u|m|o|b|?>
             t = p[1]
             if p[2] == "?":

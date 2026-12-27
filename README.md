@@ -116,6 +116,7 @@ Tarlaları çizip kaydettiğinde hesaplama kendiliğinden başlar. Son 5 ayın g
 
 | Yol | Ne |
 |---|---|
+| `islem/yaprak.py` | Yaprak analizi: örnek zamanı ve Telegram hatırlatması, sonucun yorumu, sapa kalkma azotunun ayarı (kaynaklar dosyanın başında) |
 | `docs/index.html` | Site: Bugün (yapılacak işler), Harita (‹ › ile tarladan tarlaya geçiş), Kaydet, Karne. Uydu karelerinin kenarları yalnızca görünümde yumuşatılır, hesaplar ham değerlerle yapılır |
 | `docs/veri/alanlar.geojson` | Tarla sınırları ve bilgileri (sayfa yazar) |
 | `docs/veri/sulamalar.json` | Sayfadan girilen sulamalar |

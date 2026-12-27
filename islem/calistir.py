@@ -15,7 +15,7 @@ from zoneinfo import ZoneInfo
 import numpy as np
 from shapely.geometry import shape
 
-from . import gubre, hava, karne, landsat, nasa, sezon, su, telegram, uydu, yorum
+from . import gubre, hava, karne, landsat, nasa, sezon, su, telegram, uydu, yaprak, yorum
 from .ayarlar import GERIYE_GUN, SAKLANAN_RESIM, SULAMA_ADI, URUNLER
 
 logging.basicConfig(level=logging.INFO, format="%(asctime)s %(name)s: %(message)s", stream=sys.stdout)
@@ -133,6 +133,8 @@ def main():
     toprak_cevap = oku(os.path.join(SONUC, "tg_toprak.json"), [])
     toprak_soru = {}
     tg_gubreler = oku(os.path.join(SONUC, "tg_gubreler.json"), [])
+    # Yaprak analizi: site sonuçları + bottaki "örnek aldım / yaptırmayacağım" cevapları
+    yaprak_kayit = [r for r in oku(os.path.join(VERI, "yaprak.json"), []) + oku(os.path.join(SONUC, "tg_yaprak.json"), []) if isinstance(r, dict)]
     token = os.environ.get("TELEGRAM_TOKEN", "").strip()
     chat_id = (os.environ.get("TELEGRAM_CHAT_ID", "").strip() or durum.get("chat_id")
                or oku(os.path.join(SONUC, "bot_durum.json"), {}).get("chat_id"))
@@ -467,7 +469,7 @@ def main():
         kayit = [r for r in gubreler + tg_gubreler if r.get("alan") == a["id"] and r.get("t") and r.get("urun") and r.get("kg")]
         return gubre.hesapla(a, p, hv, gozlem.get(a["id"], []), bilanco.get(a["id"]), kayit, kardes, a["dekar"], bugun,
                              simdi.hour if simdi.date() == bugun else None, mesgul,
-                             (durum.get("gubre", {}).get("imza", {}).get(a["id"]) or {}).get("imza", ""))
+                             (durum.get("gubre", {}).get("imza", {}).get(a["id"]) or {}).get("imza", ""), yaprak_kayit)
 
     for a in alanlar:
         a["dekar"] = alan_dekar(a["geom"])
@@ -489,6 +491,15 @@ def main():
             mesgul |= {x for x in [h.get("gun")] + [y.get("gun") for y in (h.get("karisim") or {}).get("ayri", [])] if x}
         except Exception as e:
             log.exception("Gübre hesabı hatası (%s): %s", a["id"], e)
+
+    yaprak_durum = {}
+    for a in alanlar:
+        g = gubre_sonuc.get(a["id"])
+        try:
+            yaprak_durum[a["id"]] = yaprak.durum(a["id"], a["p"], g["evreler"], g["adimlar"], yaprak_kayit, bugun) if g else []
+        except Exception as e:
+            log.exception("Yaprak analizi hatası (%s): %s", a["id"], e)
+            yaprak_durum[a["id"]] = []
 
     # ---------- 4. Yorum ve uyarılar ----------
     cikti, tum_uyari = [], []
@@ -574,6 +585,7 @@ def main():
             "saglik": [u["metin"] for u in uyarilar if u["seviye"] in ("saglik", "hava")],
             "dekar": round(a["dekar"], 1),
             "gubre": gubre_sonuc.get(a["id"]),
+            "yaprak": yaprak_durum.get(a["id"], []),
         })
 
     # ---------- 4b. Sezon karnesi ----------
@@ -660,6 +672,7 @@ def main():
         if mesai:
             havasiz = {a["id"] for a in alanlar if (bilanco.get(a["id"]) or {}).get("neden") == "hava"}
             dene("gübre", gubre_bildir, token, chat_id, alanlar, gubre_sonuc, durum, bugun, adres, havasiz)
+            dene("yaprak analizi", yaprak_bildir, token, chat_id, alanlar, yaprak_durum, durum, bugun)
             dene("yağış sorusu", yagis_sor, token, chat_id, yagis_soru, yagis_cevap, durum)
             dene("toprak sorusu", toprak_sor, token, chat_id, toprak_soru, toprak_cevap, durum, bugun)
             dene("karne", karne_bildir, token, chat_id, karneler, bugun, adres)
@@ -806,6 +819,17 @@ def karne_bildir(token, chat_id, karneler, bugun, adres):
         telegram.gonder(token, chat_id, karne.metin(k, telegram_kacis)
                         + (f'\n<a href="{adres}#{k["alan"]}">Haritada aç</a>' if adres else ""))
         k["gonderildi"] = tur
+
+
+def yaprak_bildir(token, chat_id, alanlar, yaprak_durum, durum, bugun):
+    gd = durum.setdefault("yaprak_haber", {})
+    for k in [k for k, t in gd.items() if (bugun - dt.date.fromisoformat(t)).days > 200]:
+        gd.pop(k)
+    liste = [(a["id"], a["ad"], a["p"].get("ekim"), yaprak_durum.get(a["id"]) or []) for a in alanlar]
+    for metin, klavye, anahtarlar in yaprak.bildirim(liste, gd, bugun, telegram_kacis):
+        telegram.gonder(token, chat_id, metin, klavye)
+        for k in anahtarlar:  # yalnızca gerçekten gidince işaretle
+            gd[k] = bugun.isoformat()
 
 
 def gubre_bildir(token, chat_id, alanlar, gubre_sonuc, durum, bugun, adres, havasiz=()):

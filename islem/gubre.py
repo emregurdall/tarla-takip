@@ -8,7 +8,7 @@ import datetime as dt
 import math
 import statistics
 
-from . import gubre_karisim as karisim
+from . import gubre_karisim as karisim, yaprak
 from .gubre_ayar import (AYLIK_ORTALAMA, AZOTLU, DAMLA_BOLUM, EVRE_ADI, MISIR_EVRE, PLANLAR, SU_ANALIZI_VAR,
                          TAHIL_EVRE, TARLA_ANALIZ, TORBA, URUNLER, ARPA_ORANI)
 
@@ -151,10 +151,11 @@ def _yuvarla(x, adim=0.5):
     return round(round(x / adim) * adim, 1)
 
 
-def adimlari_kur(plan, evre, kayitlar, bugun, ayar, yontem="serpme"):
+def adimlari_kur(plan, evre, kayitlar, bugun, ayar, yontem="serpme", tasima_yok=()):
     """Plan adımlarına tarihleri, yapılanları ve kalanları ekler.
 
-    ayar: {adim_indeksi: (oran, neden)} uydu ayarı (yalnızca azot).
+    ayar: {adim_indeksi: (oran, neden)} uydu ya da yaprak analizi ayarı (yalnızca azot).
+    tasima_yok: dozu yaprak analizinden gelen adımlar; önceki eksik azot bitkideki orana zaten yansıdığı için eklenmez.
     """
     adimlar = []
     for i, a in enumerate(plan):
@@ -216,7 +217,7 @@ def adimlari_kur(plan, evre, kayitlar, bugun, ayar, yontem="serpme"):
             a["n_verilen"] -= fazla
         eksik = a["n_plan"] + a["tasinan_n"] - a["n_verilen"]
         a["kacti"] = bool(a["son"] and a["son"] < bugun - dt.timedelta(days=7))
-        if a["kacti"] and eksik > 0.3 and sonraki:
+        if a["kacti"] and eksik > 0.3 and sonraki and adimlar.index(sonraki) not in tasima_yok:
             tasi = min(eksik, 0.5 * sonraki["n_plan"])
             sonraki["tasinan_n"] += tasi
             a["tasindi"] = round(tasi, 1)
@@ -406,11 +407,11 @@ def _gun_sec(yontem, kalemler, aralik, hava, su, sulama, toprak, bugun, simdi_sa
                 f"(≥{esik} mm olasılığı %{round(ol * 100)})")
 
     son_gun = max(adaylar) + 3 * GUN
-    en_yuksek = None
+    en_yuksek, gec = None, None  # gec: yağış geliyor ama öncesinde atılabilecek gün/saat yok
     for x in _gunler(min(adaylar), son_gun):
         wx = hava.get(x.isoformat()) or {}
         tamam, ol, px = yagis_olasi(wx)
-        if ol is not None and (en_yuksek is None or ol > en_yuksek[1]):
+        if ol is not None and any(t < x for t in adaylar) and (en_yuksek is None or ol > en_yuksek[1]):
             en_yuksek = (x, ol)
         if not tamam:
             continue
@@ -425,12 +426,17 @@ def _gun_sec(yontem, kalemler, aralik, hava, su, sulama, toprak, bugun, simdi_sa
         if once:
             t = once[-1]
             return t, yagis_metni(x, px, ol) + "; gübreyi yağıştan önce atın, yağış toprağa indirir.", pencere[t]
+        gec = gec or x
     if not ure:
         t = adaylar[0]
         return t, "Bu gübre buharlaşmaya duyarlı değil; yağış beklemek gerekmez.", pencere[t]
     ek = ""
     if en_yuksek and en_yuksek[1] >= 0.15:
         ek = f" En olası gün {en_yuksek[0].strftime('%d.%m')} {_gun_adi(en_yuksek[0])}, ertesi günle birlikte olasılık %{round(en_yuksek[1] * 100)}."
+    if gec:
+        ne = "Bugün" if gec == bugun else f"{gec.strftime('%d.%m')} {_gun_adi(gec)} günü"
+        return None, (f"{ne} yağış bekleniyor ama üreyi ondan önce atacak uygun zaman kalmadı. Sonraki günlerde üreyi toprağa indirecek "
+                      f"yeni yağış (iki günde toplam ≥{esik} mm) henüz yeterince olası görünmüyor.{ek}"), None
     return None, (f"Önümüzdeki günlerde üreyi toprağa indirecek yağış (iki günde toplam ≥{esik} mm) yeterince olası görünmüyor.{ek}"), None
 
 
@@ -595,7 +601,7 @@ def sezon_toplam(adimlar):
     return {b: {"plan": besin(b, "plan"), "verilen": besin(b, "verilen")} for b in ("N", "P", "K")}
 
 
-def hesapla(alan, p, hava, gozlem, su, kayitlar, kardes, alan_da, bugun, simdi_saat=None, mesgul=(), onceki_imza=""):
+def hesapla(alan, p, hava, gozlem, su, kayitlar, kardes, alan_da, bugun, simdi_saat=None, mesgul=(), onceki_imza="", yaprak_kayit=()):
     """Bir tarlanın gübre durumu (veri.json'a yazılır) ya da None."""
     urun = p.get("urun")
     if urun not in ("bugday", "arpa", "misir") or not p.get("ekim") or (p.get("hasat") or "") > p["ekim"]:
@@ -611,10 +617,26 @@ def hesapla(alan, p, hava, gozlem, su, kayitlar, kardes, alan_da, bugun, simdi_s
     evre = tk["evre"]
     ayar = uydu_ayari(urun, amac, plan, evre, gozlem, kardes, bugun)
     kayit = [r for r in kayitlar if r["t"] >= (ekim - dt.timedelta(days=20)).isoformat()]
-    adimlar = adimlari_kur(plan, evre, kayit, bugun, ayar, "damla" if p.get("sulama") == "damla" else "serpme")
+    yk, y_ayar, y_adim = yaprak.sezon_kayitlari(yaprak_kayit, alan.get("id"), p), None, None
+    if urun != "misir":  # sapa kalkma azotu: laboratuvar sonucu varsa uydu ayarının yerine geçer
+        y_adim = next((i for i, a in enumerate(plan) if a["pencere"][0] == "z30"), None)
+        if y_adim is not None:
+            y_ayar = yaprak.azot_ayari(urun, amac, sum(_n(u, kg) for u, kg in plan[y_adim]["urunler"] if u in AZOTLU), evre.get("z30"), yk)
+            if y_ayar:
+                ayar[y_adim] = y_ayar
+    adimlar = adimlari_kur(plan, evre, kayit, bugun, ayar, "damla" if p.get("sulama") == "damla" else "serpme",
+                           (y_adim,) if y_ayar else ())
     onceki = (onceki_imza or "").split("|")  # telefona gitmiş son öneri: "uygula|2026-12-24|ure:13.0"
     korunan = onceki[0] == "uygula" and len(onceki) > 1 and onceki[1] >= bugun.isoformat()
     hafta = haftalik(adimlar, hava, p, su, alan_da, bugun, simdi_saat, mesgul, OLASILIK_KORU if korunan else OLASILIK_ESIK)
+    if y_adim is not None and hafta.get("neden") and hafta.get("adim") == plan[y_adim]["ad"]:
+        ornek = next((r for r in reversed(yk) if r.get("donem") == "sapa" and r.get("secim") == "alindi"), None)
+        if y_ayar:
+            hafta["neden"] += " " + y_ayar[1]
+        elif ornek and not any(r.get("donem") == "sapa" and yaprak.sonuc_mu(r) for r in yk):
+            son_bekle = min(dt.date.fromisoformat(ornek["t"]) + dt.timedelta(days=12), (evre.get("sapa_sonu") or bugun) - dt.timedelta(days=7))
+            if son_bekle > bugun:
+                hafta["neden"] += f" Yaprak analizi sonucu bekleniyor: {son_bekle.strftime('%d.%m')} tarihine kadar beklersen doz sonuca göre ayarlanır."
     donem = simdiki_donem(urun, evre, bugun)
     notlar = []
     if tk["uydu_cikis"]:

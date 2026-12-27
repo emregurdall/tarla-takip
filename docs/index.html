@@ -126,6 +126,10 @@ body.cizimde #gecis,body.cizimde #katmanlar,body.cizimde #konum{display:none}
 .uc span:first-child{width:64px;flex:none;color:var(--soluk)}.uc span:nth-child(2){flex:1;font-weight:600}.uc b{font:700 24px "Barlow Condensed",Barlow,sans-serif}
 .kart>h3:first-child{margin-top:0!important}
 #panel details{margin:10px 0}#panel summary{cursor:pointer;min-height:44px;display:flex;align-items:center;font-weight:600}#panel summary::before{content:"›";margin-right:8px;font-size:20px;transition:transform .15s}#panel details[open]>summary::before{transform:rotate(90deg)}
+.besin{list-style:none;margin:0;padding:0}.besin li{display:grid;grid-template-columns:78px 1fr 66px 84px;gap:8px;align-items:center;padding:6px 0;font-size:15px}
+.besin .bc{position:relative;height:10px;border-radius:5px;background:light-dark(#e3e8e1,#2b3a31)}.besin .bc i{position:absolute;top:0;bottom:0;border-radius:5px;background:light-dark(#9fcfa9,#3f7a52)}.besin .bc em{position:absolute;top:-4px;width:4px;height:18px;margin-left:-2px;border-radius:2px;background:currentColor}
+.besin b{text-align:right}.besin .bd{font-weight:600}.bd.acil{color:light-dark(#b3271a,#ff8d7c)}.bd.yakin,.bd.izle{color:var(--amber)}.bd.iyi{color:var(--yesil)}
+.yaprak+.yaprak{border-top:1px solid var(--cizgi);margin-top:12px;padding-top:12px}.iki{display:grid;grid-template-columns:1fr 1fr;gap:0 12px}
 .sezonlar li>span{line-height:1.35}.sezonlar small{display:block}.sezonlar .iptal{opacity:.55}
 .karne-t .baglanti{text-align:left;font-weight:600}
 .ozet{display:flex;gap:8px;flex-wrap:wrap;margin:0 0 14px}
@@ -251,7 +255,7 @@ const gunFark = (a,b) => Math.round((Date.parse(b)-Date.parse(a))/864e5);
 const b64yap = s => {const b=new TextEncoder().encode(s); let t=''; for(let i=0;i<b.length;i+=0x8000) t+=String.fromCharCode(...b.subarray(i,i+0x8000)); return btoa(t)};
 const b64coz = s => new TextDecoder().decode(Uint8Array.from(atob(s.replace(/\s/g,'')), c=>c.charCodeAt(0)));
 
-const S = {veri:null, fc:{type:'FeatureCollection',features:[]}, sulamalar:[], tg:[], gubreler:[], tgGubre:[], hasatlar:[], tgHasat:[], sezonDuz:{}, secili:null, katman: ls.get('katman')||'ndvi', tarih:null, katmanlar:{}, cizim:null, yuklendi:0, gor:'bugun', tab:'ozet', isler:[]};
+const S = {veri:null, fc:{type:'FeatureCollection',features:[]}, sulamalar:[], tg:[], gubreler:[], tgGubre:[], hasatlar:[], tgHasat:[], yaprak:[], sezonDuz:{}, secili:null, katman: ls.get('katman')||'ndvi', tarih:null, katmanlar:{}, cizim:null, yuklendi:0, gor:'bugun', tab:'ozet', isler:[]};
 
 function bildir(m, sure=4500){const b=$('#bildirim'); b.textContent=m; b.style.display='block'; clearTimeout(bildir.t); bildir.t=setTimeout(()=>b.style.display='none', sure)}
 
@@ -350,7 +354,7 @@ function izle(){
 async function getir(yol){const r=await fetch(yol+'?t='+Date.now(), {cache:'no-store'}); if(!r.ok) throw new Error(r.status); return r.json()}
 async function yukle(){
   const tk = !!GH.token;
-  const [v, fc, sul, tg, sz, gb, tgb, hs, tgh] = await Promise.allSettled([
+  const [v, fc, sul, tg, sz, gb, tgb, hs, tgh, yp] = await Promise.allSettled([
     tk ? GH.ham('docs/sonuc/veri.json').catch(()=>getir('sonuc/veri.json')) : getir('sonuc/veri.json'),
     tk ? GH.oku('docs/veri/alanlar.geojson').then(x=>x.veri) : getir('veri/alanlar.geojson'),
     tk ? GH.oku('docs/veri/sulamalar.json').then(x=>x.veri) : getir('veri/sulamalar.json'),
@@ -359,7 +363,8 @@ async function yukle(){
     tk ? GH.oku('docs/veri/gubreler.json').then(x=>x.veri||[]).catch(()=>[]) : getir('veri/gubreler.json').catch(()=>[]),
     tk ? GH.ham('docs/sonuc/tg_gubreler.json').catch(()=>getir('sonuc/tg_gubreler.json')).catch(()=>[]) : getir('sonuc/tg_gubreler.json').catch(()=>[]),
     tk ? GH.oku('docs/veri/hasatlar.json').then(x=>x.veri||[]).catch(()=>[]) : getir('veri/hasatlar.json').catch(()=>[]),
-    tk ? GH.ham('docs/sonuc/tg_hasatlar.json').catch(()=>getir('sonuc/tg_hasatlar.json')).catch(()=>[]) : getir('sonuc/tg_hasatlar.json').catch(()=>[])]);
+    tk ? GH.ham('docs/sonuc/tg_hasatlar.json').catch(()=>getir('sonuc/tg_hasatlar.json')).catch(()=>[]) : getir('sonuc/tg_hasatlar.json').catch(()=>[]),
+    tk ? GH.oku('docs/veri/yaprak.json').then(x=>x.veri||[]).catch(()=>[]) : getir('veri/yaprak.json').catch(()=>[])]);
   S.veri = v.status==='fulfilled' ? v.value : null;
   if(fc.status==='fulfilled' && fc.value) S.fc = fc.value;
   else if(tk){ try{S.fc=await getir('veri/alanlar.geojson')}catch{} if(fc.reason?.status===401) bildir(hataMetni(fc.reason), 8000) }
@@ -370,6 +375,7 @@ async function yukle(){
   if(tgb.status==='fulfilled' && Array.isArray(tgb.value)) S.tgGubre = tgb.value;
   if(hs.status==='fulfilled' && Array.isArray(hs.value)) S.hasatlar = hs.value;
   if(tgh.status==='fulfilled' && Array.isArray(tgh.value)) S.tgHasat = tgh.value;
+  if(yp.status==='fulfilled' && Array.isArray(yp.value)) S.yaprak = yp.value;
   S.yuklendi = Date.now();
   const v2=S.veri;
   S.meta = v2 ? `Güncelleme ${uzun(v2.guncelleme.slice(0,10))} ${v2.guncelleme.slice(11,16)}` + (v2.son_goruntu?` · son uydu geçişi ${kisa(v2.son_goruntu)}`:'') + (v2.telegram?' · Telegram bağlı':'') : 'Henüz hesaplama yapılmadı';
@@ -645,12 +651,14 @@ function bugunCiz(){
   const neAd=new Set(is.filter(x=>gunFark(bugun(),x.gun)<=1).map(x=>x.tur)), ne=neAd.size===1?(neAd.has('su')?'sulama':'gübre'):'iş';
   const baslik = a&&b?`Bugün ${a}, yarın ${b} tarlada ${ne} var`: a?`Bugün ${a} tarlada ${ne} var`: b?`Bugün iş yok, yarın ${b} tarlada ${ne} var`: c?'Bugün ve yarın iş yok':'Bugün yapılacak iş yok';
   const uy=ts.filter(t=>t.s?.saglik?.length), bek=ts.filter(t=>t.s?.gubre?.bu_hafta?.karar==='bekle'), kayitli=ts.filter(t=>gubreBekleyen(t)||(['acil','yakin'].includes(t.durum)&&sulamaBekleyen(t)));
+  const yz=ts.flatMap(t=>(t.s?.yaprak||[]).filter(o=>['yaklasiyor','simdi','alindi'].includes(o.durum)).map(o=>[t,o]));
   const hv=(ts.find(t=>t.s?.su?.gunler)?.s.su.gunler||[]).filter(g=>g.t>bugun()).slice(0,7);
   $('#panel').innerHTML = ust + `<h1>${baslik}</h1>${S.sorun?`<p class="sorun" role="status">${esc(S.sorun)}</p>`:''}
     ${is.map((x,i)=>isKarti(x,i)).join('')}
     ${kayitli.length?`<p class="dipnot" style="margin:0 4px 12px">${kayitli.map(t=>esc(t.ad)).join(', ')}: kaydın alındı, hesap birkaç dakikada yenilenir.</p>`:''}
     ${uy.length?`<section class="kart"><h2 class="bolum-basi" style="margin:0 0 4px!important">Uyarılar</h2><ul class="gliste">${uy.map(t=>`<li><button type="button" class="baglanti" data-sec="${esc(t.id)}">${esc(t.ad)}</button>: ${t.s.saglik.map(esc).join(' ')}</li>`).join('')}</ul></section>`:''}
     ${bek.length?`<section class="kart"><h2 class="bolum-basi" style="margin:0 0 4px!important">Gübre için bekle</h2><ul class="gliste">${bek.map(t=>`<li><button type="button" class="baglanti" data-sec="${esc(t.id)}">${esc(t.ad)}</button>: ${esc(t.s.gubre.bu_hafta.neden)}</li>`).join('')}</ul></section>`:''}
+    ${yz.length?`<section class="kart"><h2 class="bolum-basi" style="margin:0 0 4px!important">Yaprak analizi</h2><ul class="gliste">${yz.map(([t,o])=>`<li><button type="button" class="baglanti" data-nasil="${esc(t.id)}">${esc(t.ad)}</button>: ${o.durum==='simdi'?`örnek al, en geç ${kisa(o.son)}`:o.durum==='alindi'?`sonuç bekleniyor (örnek ${kisa(o.ornek)})`:`örnek zamanı ${kisa(o.bas)} – ${kisa(o.son)}`}</li>`).join('')}</ul></section>`:''}
     ${hv.length?`<h2 class="bolum-basi">Hava</h2><div class="havalar">${hv.map(g=>`<div><span>${gunAdi(g.t).slice(0,3)==='Paz'&&gunAdi(g.t)!=='Pazar'?'Pzt':gunAdi(g.t)==='Cumartesi'?'Cmt':gunAdi(g.t).slice(0,3)}</span><b>${g.tmax!=null?Math.round(g.tmax)+'°':''}</b><i>${g.p>=0.5?Math.round(g.p)+' mm':''}</i></div>`).join('')}</div>`:''}
     <h2 class="bolum-basi">Tarlalar<button type="button" data-ekle>+ Tarla ekle</button></h2>
     <ul class="tlist">${ts.map(t=>{ const du=durumKisa(t); return `<li><button type="button" data-sec="${esc(t.id)}"><img class="kucuk" data-kucuk="${esc(t.id)}" alt="" style="visibility:hidden"><span class="isim"><b>${esc(t.ad)}</b><small>${esc(altKisa(t))}</small></span><span class="du ${du.sinif}">${esc(du.yazi)}</span></button></li>` }).join('')}</ul>
@@ -730,7 +738,7 @@ function detay(){
       <svg class="gr" id="g3" height="170" role="img" aria-label="Landsat ısıl stres indeksi grafiği"></svg>
       <div class="isaret"><span style="--r:#d6604d">Landsat TVDI (0 serin, 1 kuru)</span><span style="--r:#d7301f">0,6 stres sınırı</span><span style="--r:#9aa39d">Bulutlu / ölçülemedi</span></div>
       ${ecoBolumu(t)}</details>`,
-    gubre:()=>gubreBolumu(t),
+    gubre:()=>gubreBolumu(t)+yaprakBolumu(t),
     uydu:()=>`<div class="kart"><h3>Uydu görüntüsü</h3>${katmanSecici()}
       <div class="tarihler" role="group" aria-label="Görüntü tarihi">${resimli.length?resimli.map(o=>o.sinir
         ?`<button type="button" data-tarih="${o.t}" aria-pressed="${S.tarih===o.t}" ${KATMAN_VAR(o, S.katman==='yok'?'ndvi':S.katman)?'':'disabled'}>${kisa(o.t)} · ${sayi((KATMAN_DEGER(o, S.katman) ?? o.ndvi ?? 0).toFixed(2))}</button>`
@@ -788,6 +796,49 @@ function gubreBolumu(t){
     ${g.notlar?.length?`<ul class="yorum">${g.notlar.map(n=>`<li>${esc(n)}</li>`).join('')}</ul>`:''}
     <h3 style="font-size:18px">Gübre kayıtları</h3>
     ${kayHtml}${btn}`;
+}
+// ---------- yaprak analizi ----------
+const BESIN = {N:['Azot','%',.3,8], P:['Fosfor','%',.02,2], K:['Potasyum','%',.2,10], S:['Kükürt','%',.02,2], Ca:['Kalsiyum','%',.02,5], Mg:['Magnezyum','%',.02,3],
+  Zn:['Çinko','ppm',1,500], Mn:['Mangan','ppm',1,1000], Fe:['Demir','ppm',5,3000], Cu:['Bakır','ppm',.3,200], B:['Bor','ppm',.3,300]};
+const YAPRAK_DONEM = {sapa:'Sapa kalkma başı (buğday, arpa)', genc:'Mısır 4–6 yaprak', kocan:'Mısır koçan püskülü'};
+const BESIN_DURUM = {dusuk:['acil','Düşük'], sinirda:['yakin','Biraz düşük'], yeterli:['iyi','Yeterli'], yuksek:['izle','Yüksek']};
+const yaprakKayitlari = t => S.yaprak.map((x,i)=>({...x, i})).filter(x=>x.alan===t.id).sort((a,b)=>b.t.localeCompare(a.t));
+function yaprakBolumu(t){
+  const l=t.s?.yaprak||[], kay=yaprakKayitlari(t); if(!l.length && !kay.length) return '';
+  const DUR={ileride:o=>`Örnek zamanı ${uzun(o.bas)} – ${uzun(o.son)} (tahmini).`, yaklasiyor:o=>`Yaklaşıyor: örnek ${uzun(o.bas)} – ${uzun(o.son)} arası. Şimdiden laboratuvarı ara, sonucu kaç günde verdiklerini sor.`,
+    simdi:o=>`Şimdi örnek al, en geç ${uzun(o.son)}.`, alindi:o=>`Örnek ${uzun(o.ornek)} tarihinde alındı, sonuç bekleniyor.`, sonuc:o=>`Örnek ${uzun(o.ornek)}.`,
+    gecti:()=>'Örnek zamanı geçti.', yok:()=>'Bu dönem yaptırılmayacak.', gerek_yok:()=>'Sapa kalkma gübresi verildi, örneğe gerek kalmadı.'};
+  return `<div class="kart" style="margin-top:12px"><h3>Yaprak analizi</h3>${l.map(o=>`<div class="yaprak">
+      <b>${esc(o.ad)}</b><p class="alt" style="margin:2px 0 6px">${DUR[o.durum]?.(o)||''}</p>
+      ${o.degerler?.length?`<ul class="besin">${o.degerler.map(x=>{ const m=x.ust*1.35, d=BESIN_DURUM[x.durum]; return `<li><span class="ba">${esc(x.ad)}</span><span class="bc" aria-hidden="true"><i style="left:${x.alt/m*100}%;width:${(x.ust-x.alt)/m*100}%"></i><em style="left:${Math.min(98,x.deger/m*100)}%"></em></span><b>${sayi(x.deger)}${x.birim==='%'?'%':' ppm'}</b><small class="bd ${d[0]}">${d[1]}</small></li>` }).join('')}</ul>
+        <p class="alt">Yeşil aralık sağlıklı bitkide görülen değerlerdir.</p>`:''}
+      ${o.yorum?.length?`<ul class="yorum">${o.yorum.map(y=>`<li>${esc(y)}</li>`).join('')}</ul>`:''}
+      ${['yaklasiyor','simdi','ileride'].includes(o.durum)?`<details${o.durum==='simdi'?' open':''}><summary>Örnek nasıl alınır</summary><ol class="yorum">${o.nasil.map(n=>`<li>${esc(n)}</li>`).join('')}</ol></details>`:''}</div>`).join('')}
+    ${kay.length?`<ul class="sulist">${kay.map(x=>`<li><span>${uzun(x.t)} <small>${x.secim==='alindi'&&!x.deger?'örnek alındı':`sonuç: ${Object.entries(x.deger||{}).map(([b,v])=>`${b} ${sayi(v)}`).join(', ')}`}</small></span><button type="button" data-yapraksil="${x.i}" aria-label="Kaydı sil">Sil</button></li>`).join('')}</ul>`:''}
+    <div class="islemler" style="margin-top:8px"><button type="button" class="ana-btn" data-yaprakekle>Sonuç gir</button>${l.some(o=>o.durum==='simdi')?'<button type="button" data-yaprakalindi>Örnek aldım</button>':''}</div></div>`;
+}
+function yaprakDonem(t){ // sonucun ait olduğu dönem: bekleyen örnek, yoksa zamanı en yakın olan
+  const l=t.s?.yaprak||[]; return (l.find(o=>o.durum==='alindi')||l.find(o=>o.durum==='simdi')||l.slice().sort((a,b)=>Math.abs(gunFark(a.bas,bugun()))-Math.abs(gunFark(b.bas,bugun())))[0])?.donem || (t.p.urun==='misir'?'genc':'sapa');
+}
+function yaprakFormu(t){
+  if(!['bugday','arpa','misir'].includes(t.p.urun) || !t.p.ekim) return bildir('Yaprak analizi buğday, arpa ve mısır için girilebilir; önce ürün ve ekim tarihini gir.', 6000);
+  const d=yaprakDonem(t), o=(t.s?.yaprak||[]).find(x=>x.donem===d), ops=Object.fromEntries(Object.entries(YAPRAK_DONEM).filter(([k])=>(k==='sapa')===(t.p.urun!=='misir')));
+  const alan=b=>`<label>${BESIN[b][0]} (${b}), ${BESIN[b][1]}<input name="${b}" inputmode="decimal" autocomplete="off" ${b==='N'?'required':''} pattern="[0-9]+([.,][0-9]+)?" title="Yalnızca sayı, örneğin 3,8"></label>`;
+  pencere(`<h2>Yaprak analizi sonucu</h2><p>${esc(t.ad)}</p>
+    <label>Örnek alma tarihi (rapor tarihi değil)<input type="date" name="t" required value="${esc(o?.ornek||bugun())}" min="${esc(t.p.ekim)}" max="${bugun()}"></label>
+    <label>Örnek dönemi${secim('donem', ops, d)}</label>
+    <div class="iki">${['N','P','K','S'].map(alan).join('')}</div>
+    <details><summary>Diğer besinler (raporda varsa)</summary><div class="iki">${['Ca','Mg','Zn','Mn','Fe','Cu','B'].map(alan).join('')}</div></details>
+    <p class="alt">Rapordaki sayıyı aynen yaz. ppm ile mg/kg aynıdır. Boş bıraktıkların değerlendirilmez.</p>
+    <div class="btns"><button value="iptal" formnovalidate>Vazgeç</button><button class="ana-btn" value="tamam">Kaydet</button></div>`,
+  async fd=>{
+    const deger={};
+    for(const [b,[ad,birim,alt,ust]] of Object.entries(BESIN)){ const h=String(fd.get(b)||'').trim(); if(!h) continue;
+      const v=Number(h.replace(',','.')); if(!(v>=alt && v<=ust)){ const el=$('#pencereForm').elements[b]; if(el.closest('details')) el.closest('details').open=true; el.setCustomValidity(`${ad} için ${sayi(v)} ${birim} olası görünmüyor. Sayıyı ve birimi kontrol et.`); el.oninput=()=>el.setCustomValidity(''); el.reportValidity(); return false } deger[b]=v }
+    const kayit={alan:t.id, t:fd.get('t'), donem:fd.get('donem'), deger};
+    S.yaprak = await GH.degistir('docs/veri/yaprak.json', a=>[...(Array.isArray(a)?a:[]), kayit], `${t.ad}: yaprak analizi ${kayit.t}`);
+    ciz(); bildir('Yaprak analizi kaydedildi. Yorum ve gübre dozu birkaç dakika içinde yenilenir.', 6000);
+  });
 }
 function karisimKutusu(k){
   if(!k) return '';
@@ -883,9 +934,9 @@ function kaydetSec(){ // alttaki Kaydet düğmesi: önce tarla, sonra ne kaydedi
   if(!yetki()) return;
   const ts=sira().hepsi; if(!ts.length) return bildir('Önce tarla ekle.');
   pencere(`<h2>Ne kaydedeceksin?</h2><label>Tarla<select name="alan">${ts.map(t=>`<option value="${esc(t.id)}" ${t.id===S.secili?'selected':''}>${esc(t.ad)}</option>`).join('')}</select></label>
-    <button type="button" class="ana-btn" data-k="gubre">Gübre</button><button type="button" class="ana-btn" data-k="su">Sulama</button><button type="button" class="ana-btn" data-k="hasat">Hasat</button>
+    <button type="button" class="ana-btn" data-k="gubre">Gübre</button><button type="button" class="ana-btn" data-k="su">Sulama</button><button type="button" class="ana-btn" data-k="hasat">Hasat</button><button type="button" class="ana-btn" data-k="yaprak">Yaprak analizi</button>
     <div class="btns"><button value="iptal" formnovalidate>Vazgeç</button></div>`, async()=>{});
-  for(const b of document.querySelectorAll('#pencereForm [data-k]')) b.onclick=()=>{ const t=ts.find(x=>x.id===$('#pencereForm').alan.value); $('#pencere').close(); ({gubre:x=>gubreFormu(x,false), su:sulamaFormu, hasat:hasatFormu})[b.dataset.k](t) };
+  for(const b of document.querySelectorAll('#pencereForm [data-k]')) b.onclick=()=>{ const t=ts.find(x=>x.id===$('#pencereForm').alan.value); $('#pencere').close(); ({gubre:x=>gubreFormu(x,false), su:sulamaFormu, hasat:hasatFormu, yaprak:yaprakFormu})[b.dataset.k](t) };
 }
 function topluFormu(is){ // aynı işi birden çok tarlaya tek seferde kaydet
   const su=is.tur==='su';
@@ -1215,7 +1266,7 @@ $('#cizimBar').addEventListener('click', async e=>{
 const katmanSec = k => { S.katman=k; ls.set('katman', k); ciz() };
 $('#katmanlar').addEventListener('click', e=>{ const el=e.target.closest('[data-katman]'); if(el) katmanSec(el.dataset.katman) });
 $('#panel').addEventListener('click', e=>{
-  const el=e.target.closest('[data-sec],[data-tab],[data-ekle],[data-ayar],[data-isver],[data-suver],[data-nasil],[data-karneac],[data-katman],[data-tarih],[data-sulekle],[data-sulsil],[data-bilgi],[data-sinir],[data-sil],[data-sezon],[data-gubrekle],[data-gubretamam],[data-gubresil],[data-hasatekle],[data-hasatsil]'); if(!el) return;
+  const el=e.target.closest('[data-sec],[data-tab],[data-ekle],[data-ayar],[data-isver],[data-suver],[data-nasil],[data-yaprakekle],[data-yaprakalindi],[data-yapraksil],[data-karneac],[data-katman],[data-tarih],[data-sulekle],[data-sulsil],[data-bilgi],[data-sinir],[data-sil],[data-sezon],[data-gubrekle],[data-gubretamam],[data-gubresil],[data-hasatekle],[data-hasatsil]'); if(!el) return;
   const t=tarlalar().find(x=>x.id===S.secili);
   if(el.dataset.sec!=null) git(el.dataset.sec);
   else if(el.dataset.tab) sekme(el.dataset.tab);
@@ -1229,6 +1280,17 @@ $('#panel').addEventListener('click', e=>{
   else if(el.dataset.sulekle!=null){ if(yetki()) sulamaFormu(t) }
   else if(el.dataset.gubrekle!=null){ if(yetki()) gubreFormu(t, false) }
   else if(el.dataset.hasatekle!=null){ if(yetki()) hasatFormu(t) }
+  else if(el.dataset.yaprakekle!=null){ if(yetki()) yaprakFormu(t) }
+  else if(el.dataset.yaprakalindi!=null && yetki()){
+    el.disabled=true; const o=(t.s?.yaprak||[]).find(o=>o.durum==='simdi');
+    GH.degistir('docs/veri/yaprak.json', a=>[...(Array.isArray(a)?a:[]), {alan:t.id, t:bugun(), donem:o.donem, secim:'alindi'}], `${t.ad}: yaprak örneği alındı`)
+      .then(a=>{S.yaprak=a; ciz(); bildir('Kaydedildi. Sonuç gelince buradan gir.')}).catch(err=>{el.disabled=false; bildir(hataMetni(err), 8000)});
+  }
+  else if(el.dataset.yapraksil!=null && yetki()){
+    const k=JSON.stringify(S.yaprak[+el.dataset.yapraksil]);
+    GH.degistir('docs/veri/yaprak.json', a=>{ let sil=false; return (a||[]).filter(x=>{ if(!sil && JSON.stringify(x)===k){ sil=true; return false } return true }) }, `${t.ad}: yaprak analizi kaydı silindi`)
+      .then(a=>{S.yaprak=a; ciz(); bildir('Kayıt silindi.')}).catch(err=>bildir(hataMetni(err), 8000));
+  }
   else if(el.dataset.hasatsil!=null && yetki()){
     const k=S.hasatlar[+el.dataset.hasatsil];
     GH.degistir('docs/veri/hasatlar.json', a=>{ let sil=false; return (a||[]).filter(x=>{ if(!sil && x.alan===k.alan && x.t===k.t && x.ton===k.ton){ sil=true; return false } return true }) }, `${t.ad}: hasat kaydı silindi`)
