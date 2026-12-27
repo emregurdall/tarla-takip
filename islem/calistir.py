@@ -534,6 +534,8 @@ def main():
         except Exception as e:
             log.exception("Susuzluk değerlendirmesi hatası (%s): %s", a["id"], e)
             sz, sz_uyari, sz_ek = None, [], []
+        if ((b.get("silaj") or {}).get("kes")):  # biçime az kala susuzluk uyarısı sulamaya yönlendirmesin
+            sz_uyari = [u for u in sz_uyari if u["seviye"] != "susuzluk" and not u["anahtar"].startswith("celiski")]
         if sz and sz["karar"] != "yok":
             yorumlar.insert(0, f"{sz['baslik']}: {sz['ozet']}")
         yorumlar += sz_ek
@@ -659,7 +661,7 @@ def main():
                     satirlar.append(f"\n<b>{telegram_kacis(a['ad'])}</b>" + (f" ({alt})" if alt else ""))
                     for u in us:
                         isaret = {"su:acil": "🔴", "su:yakin": "🟠", "don": "❄️", "sicak": "🌡",
-                                  "su_birikintisi": "🌊", "susuzluk": "🥵", "celiski": "⚠️"}.get(u["anahtar"].split(":")[0] if not u["anahtar"].startswith("su:") else u["anahtar"], "🌱")
+                                  "su_birikintisi": "🌊", "susuzluk": "🥵", "celiski": "⚠️", "silaj_su": "💧", "silaj_bic": "🌾", "silaj_gec": "🌾"}.get(u["anahtar"].split(":")[0] if not u["anahtar"].startswith("su:") else u["anahtar"], "🌱")
                         satirlar.append(f"{isaret} {u['metin']}")
                     if adres:
                         satirlar.append(f'<a href="{adres}#{aid}">Haritada aç</a>')

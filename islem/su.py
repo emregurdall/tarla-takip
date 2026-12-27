@@ -11,7 +11,7 @@ Bitki katsayısı (Kc) mümkünse uydu NDVI'sından, değilse ürün tablosundan
 import datetime as dt
 
 from .gubre import _gdd, _iklim
-from .ayarlar import EVRE_GDD, IZLE_GUN, TOPRAK, URUNLER, VARSAYILAN_SULAMA_MM, VARSAYILAN_TOPRAK, YAKIN_GUN
+from .ayarlar import EVRE_GDD, IZLE_GUN, SILAJ_BICIM, SILAJ_SON_SU, SILAJ_SURE, TOPRAK, URUNLER, VARSAYILAN_SULAMA_MM, VARSAYILAN_TOPRAK, YAKIN_GUN
 
 
 def _tarih(s):
@@ -60,6 +60,25 @@ def ekim_oncesi_eksik(hava, seri, sul, ekim, taw_m, zmax):
     return min(dr / taw, 0.85) if n_gun >= 60 else 0.0
 
 
+def silaj_takvimi(ozellik, hava):
+    """Silaj için ekilmiş tahılda tahmini biçim penceresi ve son sulama günü; değilse None."""
+    urun = ozellik.get("urun")
+    if urun not in SILAJ_BICIM or not ozellik.get("ekim") or (ozellik.get("amac") or ("dane" if urun == "arpa" else "silaj")) != "silaj":
+        return None
+    esik, erken, gec = SILAJ_BICIM[urun]
+    ekim, top = _tarih(ozellik["ekim"]), 0.0
+    if 3 <= ekim.month <= 8:  # ilkbahar/yaz ekimi: bu takvim geçmez
+        return None
+    yil = ekim.year + (1 if ekim.month >= 9 else 0)
+    t = ekim
+    while top < esik and t < dt.date(yil, *gec):
+        w = hava.get(t.isoformat()) or {}
+        top += _gdd(urun, w["tmin"], w["tmax"]) if w.get("tmin") is not None and w.get("tmax") is not None else _iklim(urun, t.month)
+        t += dt.timedelta(days=1)
+    bas = max(t, dt.date(yil, *erken))
+    return {"bas": bas, "son": bas + dt.timedelta(days=SILAJ_SURE), "son_sulama": bas - dt.timedelta(days=SILAJ_SON_SU)}
+
+
 def kc_tablo(gun, u):
     l1, l2, l3, l4 = u["evre"]
     ini, mid, son = u["kc"]
@@ -106,9 +125,12 @@ def bilanco(ozellik, hava, gozlemler, sulamalar, bugun, kuru_gunler=()):
     ekim = _tarih(ozellik["ekim"])
     u = {**u, "evre": evre_sureleri(ozellik["urun"], ekim, hava)}
     sezon = sum(u["evre"])
+    silaj = silaj_takvimi(ozellik, hava)
     hasat = _tarih(ozellik["hasat"]) if ozellik.get("hasat") else None
     if hasat is None or hasat <= ekim:  # eski sezonun hasadı: yeni ekimde dikkate alma
         hasat = ekim + dt.timedelta(days=sezon + 25)
+        if silaj:  # yeşilken biçilir: olgunlaşma sonuna kadar takip edilmez
+            hasat = min(hasat, silaj["son"] + dt.timedelta(days=21))
     if bugun < ekim:
         return {"durum": "sezon_disi", "neden": "ekilmedi"}
     if bugun > hasat:
@@ -202,6 +224,11 @@ def bilanco(ozellik, hava, gozlemler, sulamalar, bugun, kuru_gunler=()):
         durum = "izle"
     else:
         durum = "iyi"
+    kes = False
+    if silaj:  # biçime az kala sulanmaz: tarla makineye kurumalı, bitki yatmamalı
+        kes = bugun > silaj["son_sulama"]
+        if kes or (gun_kaldi is not None and bugun + dt.timedelta(days=gun_kaldi) > silaj["son_sulama"]):
+            durum, gun_kaldi = "iyi", None
     sezon_sulama = [s for s in sulamalar if ekim.isoformat() <= s["t"] <= bugun.isoformat()]
     return {
         "durum": durum,
@@ -209,6 +236,7 @@ def bilanco(ozellik, hava, gozlemler, sulamalar, bugun, kuru_gunler=()):
         "eksik_mm": son["dr"],
         "raw": son["raw"],
         "taw": son["taw"],
+        "silaj": {**{k: v.isoformat() for k, v in silaj.items()}, "kes": kes} if silaj else None,
         "doluluk": round(100 * (1 - son["dr"] / son["taw"])) if son["taw"] else None,
         "evre": son["evre"],
         "evre_gun": u["evre"],

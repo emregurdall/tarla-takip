@@ -649,6 +649,8 @@ def hesapla(alan, p, hava, gozlem, su, kayitlar, kardes, alan_da, bugun, simdi_s
         notlar.append(f"{tk['iklim_gun']} günün sıcaklığı eksikti; o günler için bölge ortalaması kullanıldı.")
     if tur == "azot":
         notlar.append("Bu tarlanın toprak analizi yok: yalnızca azot öneriliyor.")
+        if amac == "silaj" and urun != "misir":
+            notlar.append("Silajda sap da tarladan gittiği için potasyum kaybı daneye göre çok daha fazladır; biçimden sonra, mısırdan önce toprak analizi yaptır.")
     return {
         "plan_turu": tur, "analiz": analiz, "amac": amac, "yontem": "damla" if p.get("sulama") == "damla" else "serpme",
         "gdd": tk["gdd"], "gdd_taban": 10 if urun == "misir" else 0, "donem": donem, "donem_adi": DONEM_ADI.get(donem, donem),

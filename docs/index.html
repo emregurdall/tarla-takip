@@ -706,7 +706,7 @@ function detay(){
   if(!S.tarih && g) S.tarih=g.t;
   let kutu='';
   if(t.durum==='yeni') kutu='Kaydedildi; ilk hesaplama birkaç dakika sürer.';
-  else if(su.eksik_mm!=null) kutu=`Toprak suyu %${su.doluluk} dolu, kök bölgesinde ${Math.round(su.eksik_mm)} mm eksik.` + (su.gun_kaldi>0?` ${su.gun_kaldi} gün içinde sulama.`:'');
+  else if(su.eksik_mm!=null) kutu=`Toprak suyu %${su.doluluk} dolu, kök bölgesinde ${Math.round(su.eksik_mm)} mm eksik.` + (su.gun_kaldi>0?` ${su.gun_kaldi} gün içinde sulama.`:'') + (su.silaj?(su.silaj.kes?' Silaj biçimine az kaldı: artık sulama yapma.':` Silaj biçimi tahminen ${kisa(su.silaj.bas)} – ${kisa(su.silaj.son)}; son sulama en geç ${kisa(su.silaj.son_sulama)}.`):'');
   else if(t.durum==='eksik') kutu='Ürün ve ekim tarihini girince su takibi başlar.';
   else if(t.durum==='sezon_disi') kutu='Bu tarla şu an ekili değil ya da hasat edildi.';
   const sul=[...S.sulamalar.map((x,i)=>({...x, i})), ...S.tg.map(x=>({...x, tg:true}))].filter(x=>x.alan===t.id).sort((a,b)=>b.t.localeCompare(a.t));
@@ -716,7 +716,8 @@ function detay(){
       const gel = !son?'Henüz görüntü yok': bosMu(t)?(t.p.bos?'Boş, yeşillik yabancı ot':'Ekim bilgisi girilmemiş'): k?.ort!=null&&k.n>=2&&su.gun>=21 ? (k.deger-k.ort>0.04?'Geçmiş yıllardan önde':k.deger-k.ort<-0.04?'Geçmiş yıllardan geride':'Geçmiş yıllar gibi') : 'Bitki yeni çıkıyor';
       return `${is.map((x,i)=>isKarti(x,i,true)).join('')}
         ${gubreBekleyen(t)?'<p class="dipnot" style="margin:0 4px 12px">Gübre kaydın alındı, hesap birkaç dakikada yenilenir.</p>':''}
-        <div class="kart uc"><button type="button" data-tab="su"><span>Su</span><span>${su.doluluk!=null?({acil:'Sulama zamanı',yakin:`${su.gun_kaldi} gün içinde sulama`,izle:`${su.gun_kaldi} gün içinde sulama`,iyi:'Yeterli, sulama gerekmiyor'}[t.durum]||''):esc(d[0])}</span><b style="color:var(--su)">${su.doluluk!=null?'%'+su.doluluk:''}</b></button>
+        <div class="kart uc"><button type="button" data-tab="su"><span>Su</span><span>${su.doluluk!=null?({acil:'Sulama zamanı',yakin:`${su.gun_kaldi} gün içinde sulama`,izle:`${su.gun_kaldi} gün içinde sulama`,iyi:su.silaj?.kes?'Biçime az kaldı, sulama yok':'Yeterli, sulama gerekmiyor'}[t.durum]||''):esc(d[0])}</span><b style="color:var(--su)">${su.doluluk!=null?'%'+su.doluluk:''}</b></button>
+          ${su.silaj?`<button type="button" data-tab="su"><span>Biçim</span><span>Silaj, tahminen ${kisa(su.silaj.bas)} – ${kisa(su.silaj.son)}</span></button>`:''}
           <button type="button" data-tab="uydu"><span>Gelişim</span><span>${gel}</span><b style="color:var(--yesil)">${son?sayi(son.ndvi.toFixed(2)):''}</b></button>
           <button type="button" data-tab="ozet"><span>Sağlık</span><span>${sg.length?`${sg.length} uyarı var`:'Uyarı yok'}</span>${sg.length?'':'<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="var(--yesil)" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg>'}</button></div>
         ${sg.length?`<div class="kutu saglik" style="margin:0 0 12px"><b>Bitki sağlığı</b><ul>${sg.map(y=>`<li>${esc(y)}</li>`).join('')}</ul></div>`:''}

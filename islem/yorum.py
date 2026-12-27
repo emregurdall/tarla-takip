@@ -177,7 +177,14 @@ def uret(ozellik, su, gozlemler, kardesler, bugun, diger_dre=()):
             yorum.append(f"Hesaba göre toprak ekim günü %{su['ekimde_bos']} boştu (önceki ürünün çektiği su, yağış ve kayıtlı sulamalarla). "
                          "Ekim öncesi tav suyu verdiysen onu da kaydet.")
         d = su["durum"]
-        if d == "acil":
+        sj = su.get("silaj")
+        if sj:
+            yr, uy = _silaj(ozellik, sj, temiz, bugun)
+            yorum += yr
+            uyari += uy
+        if sj and sj["kes"]:
+            yorum.append("Biçime az kaldığı için sulama önerilmiyor.")
+        elif d == "acil":
             yorum.append(f"Kök bölgesindeki kolay alınabilir su bitti: sulama zamanı. Toprağı doldurmak için yaklaşık {round(su['eksik_mm'])} mm net su gerekir.")
             uyari.append({"anahtar": "su:acil", "seviye": "acil",
                           "metin": f"Sulama zamanı. Kök bölgesinde yaklaşık {round(su['eksik_mm'])} mm su eksik."})
@@ -196,6 +203,30 @@ def uret(ozellik, su, gozlemler, kardesler, bugun, diger_dre=()):
         for metin, anahtar in _hava_riskleri(ozellik["urun"], u, su.get("sicaklik") or [], su.get("evre_gun")):
             yorum.append(metin)
             uyari.append({"anahtar": anahtar, "seviye": "hava", "metin": metin})
+    return yorum, uyari
+
+
+def _silaj(ozellik, sj, temiz, bugun):
+    """Silajlık tahıl: son sulama, biçim zamanı ve gecikme uyarıları (her biri sezonda bir kez)."""
+    bas, son, ss = (dt.date.fromisoformat(sj[k]) for k in ("bas", "son", "son_sulama"))
+    ekim, ad = ozellik["ekim"], URUNLER[ozellik["urun"]]["ad"].lower()
+    k = lambda t: t.strftime("%d.%m")  # noqa: E731
+    yorum, uyari = [f"Silajlık {ad}: tahmini biçim {k(bas)}–{k(son)}, son sulama en geç {k(ss)}."], []
+    if ss - dt.timedelta(days=10) <= bugun <= ss:
+        uyari.append({"anahtar": f"silaj_su:{ekim}", "seviye": "bilgi",
+                      "metin": f"Silajlık {ad} tahminen {k(bas)}–{k(son)} arası biçilecek. Su gerekiyorsa son sulamayı en geç {k(ss)} yap; "
+                               "sonrasında tarla makineye kurumaz, bitki yatabilir."})
+    if bas - dt.timedelta(days=5) <= bugun <= son:
+        uyari.append({"anahtar": f"silaj_bic:{ekim}", "seviye": "bilgi",
+                      "metin": "Silaj biçim zamanı yaklaşıyor. Başaktan tane al, sık: süt akıyorsa birkaç gün var, hamur gibi eziliyorsa biç. "
+                               "Hedef kuru madde %30–35. Uygun dönem kısa sürer, birkaç günde bir bak."})
+    son_g = temiz[-1] if temiz else None
+    if son_g and bugun >= bas - dt.timedelta(days=7) and _gun(son_g["t"], bugun.isoformat()) <= 10:
+        tepe = max(o["ndvi"] for o in temiz if _gun(o["t"], son_g["t"]) <= 45)
+        if tepe >= 0.75 and 0.35 <= son_g["ndvi"] <= 0.65:
+            uyari.append({"anahtar": f"silaj_gec:{ekim}", "seviye": "bilgi",
+                          "metin": f"Uyduda sararma hızlandı (NDVI {tepe:.2f} → {son_g['ndvi']:.2f}). Silaj için gecikiyor olabilirsin: bitki kurudukça "
+                                   "sıkıştırmak zorlaşır, silaj küflenebilir. Taneyi bugün kontrol et."})
     return yorum, uyari
 
 

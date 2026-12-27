@@ -136,6 +136,35 @@ def test_gubre_yagis():
     assert b["karar"] == "bekle" and "zaman kalmadı" in b["neden"] and "%92" not in b["neden"], b["neden"]
 
 
+def test_silaj():
+    """Silajlık buğday: biçim takvimi, son sulamadan sonra sulama uyarısı yok, haberler sırayla; daneliği etkilemez."""
+    ekim = dt.date(2026, 11, 20)
+    p = {"urun": "bugday", "ekim": ekim.isoformat(), "sulama": "salma", "toprak": "tinli", "amac": "silaj"}
+    dane = {**p, "amac": "dane"}
+    s = su.silaj_takvimi(p, {})
+    assert dt.date(2027, 4, 25) <= s["bas"] <= dt.date(2027, 5, 5) and su.silaj_takvimi(dane, {}) is None
+    assert su.silaj_takvimi({**p, "ekim": "2026-12-20"}, {})["bas"] == dt.date(2027, 5, 5)
+    assert su.silaj_takvimi({"urun": "arpa", "ekim": "2026-12-09"}, {}) is None  # arpa varsayılanı dane
+    gorulen = []
+    for k in range(-25, 40):
+        b = s["bas"] + k * G
+        n = 0.9 if k < 8 else 0.6
+        goz = [{"t": (b - d * G).isoformat(), "ndvi": 0.9 if d else n, "ndmi": 0.3, "ndre": 0.4} for d in (20, 10, 0)]
+        h = iklim(ekim, (b - ekim).days + 8, b, et0=lambda t: 5.0, yagis=lambda t: 0.0)
+        r = su.bilanco(p, h, goz, [], b)
+        if r["durum"] == "sezon_disi":
+            assert k > 14 + 20
+            continue
+        _, u = yorum.uret(p, r, goz, [], b)
+        ad = [x["anahtar"] for x in u]
+        assert (r["durum"] == "acil") == (k <= -10), (k, r["durum"])
+        assert r["silaj"]["kes"] == (k > -10) and (k <= -10 or not any(x.startswith("su:") for x in ad))
+        gorulen += [x.split(":")[0] for x in ad if x.startswith("silaj") and x.split(":")[0] not in gorulen]
+        d = su.bilanco(dane, h, goz, [], b)
+        assert d["durum"] == "acil" and d["silaj"] is None
+    assert gorulen == ["silaj_su", "silaj_bic", "silaj_gec"], gorulen
+
+
 def test_yaprak():
     """Örnek zamanı, bildirimlerin bir kez gitmesi, sonucun sapa kalkma dozuna etkisi."""
     ekim = dt.date(2026, 11, 20)

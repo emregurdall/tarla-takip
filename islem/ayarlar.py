@@ -19,6 +19,13 @@ URUNLER = {
 # 48 sezonunun uydu eğrisinden ayarlandı (yukarıdaki gün sayıları yalnızca sıcaklık hesabı yapılamazsa kullanılır).
 EVRE_GDD = {"bugday": [350, 1000, 1650, 2250], "arpa": [350, 950, 1550, 2150], "misir": [250, 700, 1400, 1800]}
 
+# Silajlık tahılda biçim zamanı (tane süt olum sonu – yumuşak hamur olum). Bu tarlaların 2023–2026 uydu eğrilerinde
+# Kasım ekiminde yeşillik Nisan sonuna kadar sürüyor, 5–13 Mayıs'ta sararma hızlanıyor; Aralık ekiminde de aynı takvim
+# günleri (gün uzunluğu etkisi). Bu yüzden sıcaklık toplamı + takvim sınırı birlikte: (°C·gün, en erken, en geç başlangıç).
+SILAJ_BICIM = {"bugday": (1850, (4, 25), (5, 5)), "arpa": (1750, (4, 20), (5, 1))}
+SILAJ_SURE = 14        # biçim penceresinin uzunluğu, gün
+SILAJ_SON_SU = 10      # pencereden bu kadar gün önce sulama kesilir (Utah State: ince dokulu toprakta geç hamurdan 14–21 gün önce)
+
 # Toprağın metre başına tutabildiği kullanılabilir su (mm/m)
 TOPRAK = {
     "kumlu": {"ad": "Kumlu", "su": 70},
