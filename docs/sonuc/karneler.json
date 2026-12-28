@@ -7,7 +7,7 @@
   "ekim": "2026-11-21",
   "hasat": null,
   "bitti": false,
-  "gun": 36,
+  "gun": 37,
   "dekar": 194.3,
   "sulama": "salma",
   "donem": "2027-kis",
@@ -30,13 +30,13 @@
   },
   "gecmis_ndvi": {
    "n": 6,
-   "ort": 0.277
+   "ort": 0.286
   },
   "su": {
-   "yagis": 155,
+   "yagis": 166,
    "sulama": 0,
    "sulama_n": 0,
-   "tuketim": 32,
+   "tuketim": 33,
    "stres_gun": 0,
    "stres_ilk": null
   },
@@ -63,7 +63,7 @@
   "ekim": "2026-12-09",
   "hasat": null,
   "bitti": false,
-  "gun": 18,
+  "gun": 19,
   "dekar": 71.7,
   "sulama": "damla",
   "donem": "2027-kis",
@@ -82,13 +82,13 @@
   },
   "gecmis_ndvi": {
    "n": 6,
-   "ort": 0.189
+   "ort": 0.193
   },
   "su": {
-   "yagis": 153,
+   "yagis": 164,
    "sulama": 0,
    "sulama_n": 0,
-   "tuketim": 13,
+   "tuketim": 14,
    "stres_gun": 0,
    "stres_ilk": null
   },
@@ -115,7 +115,7 @@
   "ekim": "2026-11-17",
   "hasat": null,
   "bitti": false,
-  "gun": 40,
+  "gun": 41,
   "dekar": 113.5,
   "sulama": "salma",
   "donem": "2027-kis",
@@ -140,13 +140,13 @@
   },
   "gecmis_ndvi": {
    "n": 6,
-   "ort": 0.385
+   "ort": 0.39
   },
   "su": {
-   "yagis": 162,
+   "yagis": 173,
    "sulama": 0,
    "sulama_n": 0,
-   "tuketim": 38,
+   "tuketim": 39,
    "stres_gun": 0,
    "stres_ilk": null
   },
@@ -173,7 +173,7 @@
   "ekim": "2026-11-19",
   "hasat": null,
   "bitti": false,
-  "gun": 38,
+  "gun": 39,
   "dekar": 185.9,
   "sulama": "salma",
   "donem": "2027-kis",
@@ -196,13 +196,13 @@
   },
   "gecmis_ndvi": {
    "n": 7,
-   "ort": 0.319
+   "ort": 0.325
   },
   "su": {
-   "yagis": 155,
+   "yagis": 166,
    "sulama": 0,
    "sulama_n": 0,
-   "tuketim": 36,
+   "tuketim": 37,
    "stres_gun": 0,
    "stres_ilk": null
   },
@@ -229,7 +229,7 @@
   "ekim": "2026-11-22",
   "hasat": null,
   "bitti": false,
-  "gun": 35,
+  "gun": 36,
   "dekar": 74.9,
   "sulama": "salma",
   "donem": "2027-kis",
@@ -252,7 +252,7 @@
   },
   "gecmis_ndvi": null,
   "su": {
-   "yagis": 154,
+   "yagis": 165,
    "sulama": 0,
    "sulama_n": 0,
    "tuketim": 32,
@@ -266,13 +266,17 @@
    "kayit": 0,
    "plan_N": 12.9
   },
-  "uyari": {},
+  "uyari": {
+   "geride": "2026-12-28"
+  },
   "ton": null,
   "notlar": [],
   "verim": null,
   "su_verimi": null,
   "kars": {},
-  "yorum": []
+  "yorum": [
+   "Sezon içi uyarılar: öteki tarlalardan geride (28.12)."
+  ]
  },
  "tmxlrz3jo|2026-11-20": {
   "alan": "tmxlrz3jo",
@@ -282,7 +286,7 @@
   "ekim": "2026-11-20",
   "hasat": null,
   "bitti": false,
-  "gun": 37,
+  "gun": 38,
   "dekar": 11.2,
   "sulama": "salma",
   "donem": "2027-kis",
@@ -305,13 +309,13 @@
   },
   "gecmis_ndvi": {
    "n": 8,
-   "ort": 0.398
+   "ort": 0.412
   },
   "su": {
-   "yagis": 129,
+   "yagis": 142,
    "sulama": 0,
    "sulama_n": 0,
-   "tuketim": 42,
+   "tuketim": 43,
    "stres_gun": 0,
    "stres_ilk": null
   },
