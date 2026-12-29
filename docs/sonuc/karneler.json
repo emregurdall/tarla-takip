@@ -33,7 +33,7 @@
    "ort": 0.294
   },
   "su": {
-   "yagis": 156,
+   "yagis": 155,
    "sulama": 0,
    "sulama_n": 0,
    "tuketim": 34,
@@ -85,7 +85,7 @@
    "ort": 0.198
   },
   "su": {
-   "yagis": 154,
+   "yagis": 153,
    "sulama": 0,
    "sulama_n": 0,
    "tuketim": 14,
@@ -199,7 +199,7 @@
    "ort": 0.331
   },
   "su": {
-   "yagis": 156,
+   "yagis": 155,
    "sulama": 0,
    "sulama_n": 0,
    "tuketim": 38,
@@ -252,7 +252,7 @@
   },
   "gecmis_ndvi": null,
   "su": {
-   "yagis": 155,
+   "yagis": 154,
    "sulama": 0,
    "sulama_n": 0,
    "tuketim": 33,
@@ -299,12 +299,13 @@
    "2026-12-09": 0.192,
    "2026-12-14": 0.354,
    "2026-12-17": 0.374,
-   "2026-12-24": 0.495
+   "2026-12-24": 0.495,
+   "2026-12-29": 0.645
   },
   "gelisim": {
-   "ort": 0.274,
-   "tepe": 0.49,
-   "tepe_t": "2026-12-24",
+   "ort": 0.318,
+   "tepe": 0.65,
+   "tepe_t": "2026-12-29",
    "yesil_gun": 0
   },
   "gecmis_ndvi": {
@@ -315,7 +316,7 @@
    "yagis": 129,
    "sulama": 0,
    "sulama_n": 0,
-   "tuketim": 43,
+   "tuketim": 44,
    "stres_gun": 0,
    "stres_ilk": null
   },
