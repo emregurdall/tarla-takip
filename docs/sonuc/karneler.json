@@ -7,7 +7,7 @@
   "ekim": "2026-11-21",
   "hasat": null,
   "bitti": false,
-  "gun": 37,
+  "gun": 38,
   "dekar": 194.3,
   "sulama": "salma",
   "donem": "2027-kis",
@@ -30,10 +30,10 @@
   },
   "gecmis_ndvi": {
    "n": 6,
-   "ort": 0.286
+   "ort": 0.294
   },
   "su": {
-   "yagis": 155,
+   "yagis": 156,
    "sulama": 0,
    "sulama_n": 0,
    "tuketim": 33,
@@ -63,7 +63,7 @@
   "ekim": "2026-12-09",
   "hasat": null,
   "bitti": false,
-  "gun": 19,
+  "gun": 20,
   "dekar": 71.7,
   "sulama": "damla",
   "donem": "2027-kis",
@@ -82,10 +82,10 @@
   },
   "gecmis_ndvi": {
    "n": 6,
-   "ort": 0.193
+   "ort": 0.198
   },
   "su": {
-   "yagis": 153,
+   "yagis": 154,
    "sulama": 0,
    "sulama_n": 0,
    "tuketim": 14,
@@ -115,7 +115,7 @@
   "ekim": "2026-11-17",
   "hasat": null,
   "bitti": false,
-  "gun": 41,
+  "gun": 42,
   "dekar": 113.5,
   "sulama": "salma",
   "donem": "2027-kis",
@@ -140,13 +140,13 @@
   },
   "gecmis_ndvi": {
    "n": 6,
-   "ort": 0.39
+   "ort": 0.394
   },
   "su": {
    "yagis": 162,
    "sulama": 0,
    "sulama_n": 0,
-   "tuketim": 39,
+   "tuketim": 40,
    "stres_gun": 0,
    "stres_ilk": null
   },
@@ -173,7 +173,7 @@
   "ekim": "2026-11-19",
   "hasat": null,
   "bitti": false,
-  "gun": 39,
+  "gun": 40,
   "dekar": 185.9,
   "sulama": "salma",
   "donem": "2027-kis",
@@ -196,13 +196,13 @@
   },
   "gecmis_ndvi": {
    "n": 7,
-   "ort": 0.325
+   "ort": 0.331
   },
   "su": {
-   "yagis": 155,
+   "yagis": 156,
    "sulama": 0,
    "sulama_n": 0,
-   "tuketim": 37,
+   "tuketim": 38,
    "stres_gun": 0,
    "stres_ilk": null
   },
@@ -229,7 +229,7 @@
   "ekim": "2026-11-22",
   "hasat": null,
   "bitti": false,
-  "gun": 36,
+  "gun": 37,
   "dekar": 74.9,
   "sulama": "salma",
   "donem": "2027-kis",
@@ -252,10 +252,10 @@
   },
   "gecmis_ndvi": null,
   "su": {
-   "yagis": 154,
+   "yagis": 155,
    "sulama": 0,
    "sulama_n": 0,
-   "tuketim": 32,
+   "tuketim": 33,
    "stres_gun": 0,
    "stres_ilk": null
   },
@@ -286,7 +286,7 @@
   "ekim": "2026-11-20",
   "hasat": null,
   "bitti": false,
-  "gun": 38,
+  "gun": 39,
   "dekar": 11.2,
   "sulama": "salma",
   "donem": "2027-kis",
@@ -309,13 +309,13 @@
   },
   "gecmis_ndvi": {
    "n": 8,
-   "ort": 0.412
+   "ort": 0.418
   },
   "su": {
    "yagis": 129,
    "sulama": 0,
    "sulama_n": 0,
-   "tuketim": 42,
+   "tuketim": 43,
    "stres_gun": 0,
    "stres_ilk": null
   },
