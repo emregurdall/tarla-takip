@@ -1073,39 +1073,39 @@
  "gubre": {
   "imza": {
    "tmxlljdy1": {
-    "imza": "uygula|2027-01-04|ure:13.0",
+    "imza": "uygula|2027-01-03|ure:13.0",
     "kayit": 0,
-    "t": "2026-12-29"
+    "t": "2026-12-30"
    },
    "tmxllkfot": {
-    "imza": "uygula|2026-12-29|amonyum_sulfat:7.0",
+    "imza": "uygula|2026-12-30|amonyum_sulfat:7.0",
     "kayit": 0,
-    "t": "2026-12-29"
+    "t": "2026-12-30"
    },
    "tmxllljvh": {
-    "imza": "uygula|2027-01-04|ure:13.0",
+    "imza": "uygula|2027-01-03|ure:13.0",
     "kayit": 0,
-    "t": "2026-12-29"
+    "t": "2026-12-30"
    },
    "tmxllmeyx": {
-    "imza": "uygula|2027-01-04|ure:13.0",
+    "imza": "uygula|2027-01-03|ure:13.0",
     "kayit": 0,
-    "t": "2026-12-29"
+    "t": "2026-12-30"
    },
    "tmxlln9oc": {
-    "imza": "uygula|2027-01-04|ure:13.0",
+    "imza": "uygula|2027-01-03|ure:13.0",
     "kayit": 0,
-    "t": "2026-12-29"
+    "t": "2026-12-30"
    },
    "tmxlrz3jo": {
-    "imza": "uygula|2027-01-04|ure:13.0",
+    "imza": "uygula|2027-01-03|ure:13.0",
     "kayit": 0,
-    "t": "2026-12-29"
+    "t": "2026-12-30"
    }
   },
   "hafta": "2026-53",
   "hatirlatilan": {
-   "tmxllkfot": "2026-12-29",
+   "tmxllkfot": "2026-12-30",
    "tmxlljdy1": "2026-12-26",
    "tmxllljvh": "2026-12-26",
    "tmxllmeyx": "2026-12-26",
@@ -1129,12 +1129,12 @@
  ],
  "toprak_soruldu": {},
  "kaynak": {
-  "sentinel": "2026-12-29T18:25+03:00",
-  "landsat": "2026-12-29T18:25+03:00",
-  "ecostress": "2026-12-29T18:25+03:00",
-  "hava": "2026-12-29T18:25+03:00",
-  "imerg": "2026-12-29T18:25+03:00",
-  "olasilik": "2026-12-29T18:25+03:00"
+  "sentinel": "2026-12-30T10:01+03:00",
+  "landsat": "2026-12-30T10:01+03:00",
+  "ecostress": "2026-12-30T10:01+03:00",
+  "hava": "2026-12-30T10:01+03:00",
+  "imerg": "2026-12-30T10:01+03:00",
+  "olasilik": "2026-12-30T10:01+03:00"
  },
  "kaynak_haber": {},
  "yaprak_haber": {}

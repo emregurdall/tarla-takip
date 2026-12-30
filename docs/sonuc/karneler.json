@@ -7,7 +7,7 @@
   "ekim": "2026-11-21",
   "hasat": null,
   "bitti": false,
-  "gun": 38,
+  "gun": 39,
   "dekar": 194.3,
   "sulama": "salma",
   "donem": "2027-kis",
@@ -30,7 +30,7 @@
   },
   "gecmis_ndvi": {
    "n": 6,
-   "ort": 0.294
+   "ort": 0.309
   },
   "su": {
    "yagis": 155,
@@ -63,7 +63,7 @@
   "ekim": "2026-12-09",
   "hasat": null,
   "bitti": false,
-  "gun": 20,
+  "gun": 21,
   "dekar": 71.7,
   "sulama": "damla",
   "donem": "2027-kis",
@@ -82,13 +82,13 @@
   },
   "gecmis_ndvi": {
    "n": 6,
-   "ort": 0.198
+   "ort": 0.202
   },
   "su": {
    "yagis": 153,
    "sulama": 0,
    "sulama_n": 0,
-   "tuketim": 14,
+   "tuketim": 15,
    "stres_gun": 0,
    "stres_ilk": null
   },
@@ -115,7 +115,7 @@
   "ekim": "2026-11-17",
   "hasat": null,
   "bitti": false,
-  "gun": 42,
+  "gun": 43,
   "dekar": 113.5,
   "sulama": "salma",
   "donem": "2027-kis",
@@ -140,13 +140,13 @@
   },
   "gecmis_ndvi": {
    "n": 6,
-   "ort": 0.394
+   "ort": 0.399
   },
   "su": {
    "yagis": 162,
    "sulama": 0,
    "sulama_n": 0,
-   "tuketim": 40,
+   "tuketim": 41,
    "stres_gun": 0,
    "stres_ilk": null
   },
@@ -173,7 +173,7 @@
   "ekim": "2026-11-19",
   "hasat": null,
   "bitti": false,
-  "gun": 40,
+  "gun": 41,
   "dekar": 185.9,
   "sulama": "salma",
   "donem": "2027-kis",
@@ -196,13 +196,13 @@
   },
   "gecmis_ndvi": {
    "n": 7,
-   "ort": 0.331
+   "ort": 0.337
   },
   "su": {
    "yagis": 155,
    "sulama": 0,
    "sulama_n": 0,
-   "tuketim": 38,
+   "tuketim": 39,
    "stres_gun": 0,
    "stres_ilk": null
   },
@@ -229,7 +229,7 @@
   "ekim": "2026-11-22",
   "hasat": null,
   "bitti": false,
-  "gun": 37,
+  "gun": 38,
   "dekar": 74.9,
   "sulama": "salma",
   "donem": "2027-kis",
@@ -286,7 +286,7 @@
   "ekim": "2026-11-20",
   "hasat": null,
   "bitti": false,
-  "gun": 39,
+  "gun": 40,
   "dekar": 11.2,
   "sulama": "salma",
   "donem": "2027-kis",
@@ -310,13 +310,13 @@
   },
   "gecmis_ndvi": {
    "n": 8,
-   "ort": 0.418
+   "ort": 0.424
   },
   "su": {
    "yagis": 129,
    "sulama": 0,
    "sulama_n": 0,
-   "tuketim": 44,
+   "tuketim": 45,
    "stres_gun": 0,
    "stres_ilk": null
   },
